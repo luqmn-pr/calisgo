@@ -91,11 +91,16 @@ class MembacaScreen extends ConsumerWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       (state.isCorrect
-                          ? ColorFiltered(
-                              colorFilter: ColorFilter.mode(AppColors.correct, BlendMode.srcIn),
-                              child: const Text('✔️', style: TextStyle(fontSize: 120)),
+                          ? Icon(
+                              Icons.check_circle_rounded,
+                              color: AppColors.correct,
+                              size: 120,
                             )
-                          : const Text('❌', style: TextStyle(fontSize: 120)))
+                          : const Icon(
+                              Icons.cancel_rounded,
+                              color: Colors.red,
+                              size: 120,
+                            ))
                           .animate()
                           .scale(curve: Curves.elasticOut)
                           .then(delay: state.isError ? 0.ms : null)
@@ -162,7 +167,7 @@ class MembacaScreen extends ConsumerWidget {
                     ),
                   ),
                   SizedBox(width: context.sw(20)),
-                  Text('📖', style: TextStyle(fontSize: context.sw(40))),
+                  Image.asset('assets/images/module_membaca.png', width: context.sw(42), height: context.sw(42), fit: BoxFit.contain),
                   SizedBox(width: context.sw(8)),
                 ],
               ),
@@ -498,8 +503,15 @@ class _ContohCard extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(huruf.emoji,
-                style: TextStyle(fontSize: context.sw(75))),
+            huruf.assetPath != null
+                ? Image.asset(
+                    huruf.assetPath!,
+                    width: context.sw(85),
+                    height: context.sw(85),
+                    fit: BoxFit.contain,
+                  )
+                : Text(huruf.emoji,
+                    style: TextStyle(fontSize: context.sw(75))),
             SizedBox(height: context.sh(12)),
             Text(
               huruf.contohKata,
@@ -582,10 +594,17 @@ class _KataView extends StatelessWidget {
           offset: Offset(0, context.sh(-20)),
           child: Column(
             children: [
-            Text(
-              kata.emoji,
-              style: TextStyle(fontSize: context.sw(48)),
-            ).animate(key: ValueKey(state.currentIndex)).scale(
+            (kata.assetPath != null
+                ? Image.asset(
+                    kata.assetPath!,
+                    width: context.sw(70),
+                    height: context.sw(70),
+                    fit: BoxFit.contain,
+                  )
+                : Text(
+                    kata.emoji,
+                    style: TextStyle(fontSize: context.sw(48)),
+                  )).animate(key: ValueKey(state.currentIndex)).scale(
                   begin: const Offset(0, 0),
                   end: const Offset(1, 1),
                   curve: Curves.elasticOut,
@@ -662,10 +681,17 @@ class _KalimatView extends StatelessWidget {
           offset: Offset(0, context.sh(-20)),
           child: Column(
             children: [
-            Text(
-              kalimat.emoji,
-              style: TextStyle(fontSize: context.sw(48)),
-            ).animate(key: ValueKey(state.currentIndex)).scale(
+            (kalimat.assetPath != null
+                ? Image.asset(
+                    kalimat.assetPath!,
+                    width: context.sw(70),
+                    height: context.sw(70),
+                    fit: BoxFit.contain,
+                  )
+                : Text(
+                    kalimat.emoji,
+                    style: TextStyle(fontSize: context.sw(48)),
+                  )).animate(key: ValueKey(state.currentIndex)).scale(
                   begin: const Offset(0, 0),
                   end: const Offset(1, 1),
                   curve: Curves.elasticOut,

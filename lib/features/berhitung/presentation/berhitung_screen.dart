@@ -77,6 +77,7 @@ class _BerhitungScreenState extends ConsumerState<BerhitungScreen> {
                 Expanded(
                   child: BerhitungGameWidget(
                     emoji: state.currentSoal.item.emoji,
+                    assetPath: state.currentSoal.item.assetPath,
                     totalSpawned: state.objectsInBox + state.objectsOutside,
                     initialInBox: state.objectsInBox,
                     currentIndex: state.currentIndex,
@@ -131,11 +132,16 @@ class _BerhitungScreenState extends ConsumerState<BerhitungScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       (isCorrect
-                          ? ColorFiltered(
-                              colorFilter: ColorFilter.mode(AppColors.correct, BlendMode.srcIn),
-                              child: const Text('✔️', style: TextStyle(fontSize: 120)),
+                          ? Icon(
+                              Icons.check_circle_rounded,
+                              color: AppColors.correct,
+                              size: 120,
                             )
-                          : const Text('❌', style: TextStyle(fontSize: 120)))
+                          : const Icon(
+                              Icons.cancel_rounded,
+                              color: Colors.red,
+                              size: 120,
+                            ))
                         .animate()
                         .scale(curve: Curves.elasticOut)
                         .then(delay: !isCorrect ? 0.ms : null)
@@ -201,7 +207,7 @@ class _TopBar extends StatelessWidget {
             ),
           ),
           SizedBox(width: context.sw(20)),
-          Text('🔢', style: TextStyle(fontSize: context.sw(40))),
+          Image.asset('assets/images/module_berhitung.png', width: context.sw(42), height: context.sw(42), fit: BoxFit.contain),
           SizedBox(width: context.sw(8)),
           Expanded(
             child: ClipRRect(

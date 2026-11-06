@@ -1,18 +1,22 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import '../../../../core/theme/app_theme.dart';
 
 class BerhitungDragGame extends FlameGame with DragCallbacks {
   final String emoji;
+  final String? assetPath;
   final int totalSpawned;
   final int initialInBox;
   final ValueChanged<int> onCountChanged;
 
   BerhitungDragGame({
     required this.emoji,
+    this.assetPath,
     required this.totalSpawned,
     required this.initialInBox,
     required this.onCountChanged,
@@ -30,6 +34,15 @@ class BerhitungDragGame extends FlameGame with DragCallbacks {
   @override
   Future<void> onLoad() async {
     _inBoxCount = initialInBox;
+
+    ui.Image? loadedItemImage;
+    if (assetPath != null) {
+      try {
+        final data = await rootBundle.load(assetPath!);
+        final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+        loadedItemImage = (await codec.getNextFrame()).image;
+      } catch (_) {}
+    }
 
     final zoneW = size.x * 0.45;
     final zoneH = size.y * 0.85;
@@ -68,6 +81,7 @@ class BerhitungDragGame extends FlameGame with DragCallbacks {
         itemSize: itemSize,
         initialPosition: Vector2(px, py),
         isInBox: isInBox,
+        itemImage: loadedItemImage,
       );
       _items.add(item);
       add(item);
@@ -129,6 +143,7 @@ class BerhitungDragGame extends FlameGame with DragCallbacks {
 class EmojiDragItem extends PositionComponent {
   final String emoji;
   final double itemSize;
+  final ui.Image? itemImage;
   bool isInBox;
 
   late TextComponent _label;
@@ -139,6 +154,7 @@ class EmojiDragItem extends PositionComponent {
     required this.itemSize,
     required Vector2 initialPosition,
     required this.isInBox,
+    this.itemImage,
   }) : super(
           position: initialPosition,
           size: Vector2.all(itemSize),
@@ -153,15 +169,24 @@ class EmojiDragItem extends PositionComponent {
     );
     add(_shadow);
 
-    _label = TextComponent(
-      text: emoji,
-      textRenderer: TextPaint(
-        style: TextStyle(fontSize: itemSize * 0.8),
-      ),
-      anchor: Anchor.center,
-      position: Vector2(itemSize / 2, itemSize / 2),
-    );
-    add(_label);
+    if (itemImage != null) {
+      add(SpriteComponent(
+        sprite: Sprite(itemImage!),
+        size: Vector2.all(itemSize),
+        anchor: Anchor.center,
+        position: Vector2(itemSize / 2, itemSize / 2),
+      ));
+    } else {
+      _label = TextComponent(
+        text: emoji,
+        textRenderer: TextPaint(
+          style: TextStyle(fontSize: itemSize * 0.8),
+        ),
+        anchor: Anchor.center,
+        position: Vector2(itemSize / 2, itemSize / 2),
+      );
+      add(_label);
+    }
   }
 
   @override

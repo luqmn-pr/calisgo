@@ -3,13 +3,9 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/audio/audio_provider.dart';
-import '../../../core/audio/audio_service.dart';
-import '../../../core/audio/sound_generator.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_sizes.dart';
 import '../../../shared/widgets/settings_dialog.dart';
-import '../../competitive/domain/competitive_provider.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -113,7 +109,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
             left: context.sw(14),
             child: GestureDetector(
               onTap: () {
-                context.go('/landing');
+                if (context.canPop()) { context.pop(); } else { context.go('/mode-select'); }
               },
               child: Container(
                 width: context.sw(42),
@@ -123,7 +119,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
                   color: const Color(0xFFEF5350),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFFEF5350).withOpacity(0.5),
+                      color: const Color(0xFFEF5350).withValues(alpha: 0.5),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),
@@ -235,7 +231,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
               ),
               boxShadow: [
                 BoxShadow(
-                  color: flagColors[i].withOpacity(0.4),
+                  color: flagColors[i].withValues(alpha: 0.4),
                   blurRadius: 6,
                   offset: const Offset(0, 2),
                 ),
@@ -284,7 +280,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.15),
+                    color: Colors.black.withValues(alpha: 0.15),
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   ),
@@ -339,7 +335,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.25),
+            color: Colors.black.withValues(alpha: 0.25),
             blurRadius: 10,
             offset: const Offset(0, 6),
           ),
@@ -355,7 +351,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
               style: GoogleFonts.nunito(
                 fontSize: context.fs(22),
                 fontWeight: FontWeight.w900,
-                color: Colors.white.withOpacity(0.95),
+                color: Colors.white.withValues(alpha: 0.95),
               ),
             )
                 .animate(delay: 200.ms)
@@ -365,70 +361,49 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
 
           SizedBox(height: context.sh(12)),
 
-          // Module cards
-        Expanded(
-          child: Column(
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    _ModuleCard(
-                      emoji: '📖',
-                      title: 'Membaca',
-                      subtitle: 'Mengenal\nHuruf & Kata',
-                      color: AppColors.membacaColor,
-                      route: '/membaca',
-                      delay: 0,
-                      bgColor: const Color(0xFFFF8A65),
-                      shadowColor: const Color(0xFFD84315),
-                    ),
-                    SizedBox(width: context.sw(10)),
-                    _ModuleCard(
-                      emoji: '✏️',
-                      title: 'Menulis',
-                      subtitle: 'Menebalkan\nHuruf',
-                      color: AppColors.menulisColor,
-                      route: '/menulis',
-                      delay: 80,
-                      bgColor: const Color(0xFF66BB6A),
-                      shadowColor: const Color(0xFF2E7D32),
-                    ),
-                  ],
+          // 3 Module cards side-by-side (Pure Calistung: Membaca, Menulis, Berhitung)
+          Expanded(
+            child: Row(
+              children: [
+                _ModuleCard(
+                  imageAsset: 'assets/images/module_membaca.png',
+                  emoji: '📖',
+                  title: 'Membaca',
+                  subtitle: 'Mengenal\nHuruf & Kata',
+                  color: AppColors.membacaColor,
+                  route: '/membaca',
+                  delay: 0,
+                  bgColor: const Color(0xFFFF8A65),
+                  shadowColor: const Color(0xFFD84315),
                 ),
-              ),
-              SizedBox(height: context.sh(10)),
-              Expanded(
-                child: Row(
-                  children: [
-                    _ModuleCard(
-                      emoji: '🔢',
-                      title: 'Berhitung',
-                      subtitle: 'Menghitung\n& Menjumlah',
-                      color: AppColors.berhitungColor,
-                      route: '/berhitung',
-                      delay: 160,
-                      bgColor: const Color(0xFFAB47BC),
-                      shadowColor: const Color(0xFF6A1B9A),
-                    ),
-                    SizedBox(width: context.sw(10)),
-                    _ModuleCard(
-                      emoji: '⚔️',
-                      title: 'Kompetisi',
-                      subtitle: '2 Tim —\n1 Layar',
-                      color: AppColors.competitiveColor,
-                      route: '/competitive',
-                      delay: 240,
-                      bgColor: const Color(0xFFFFD54F),
-                      shadowColor: const Color(0xFFFF6F00),
-                      isSpecial: true,
-                    ),
-                  ],
+                SizedBox(width: context.sw(12)),
+                _ModuleCard(
+                  imageAsset: 'assets/images/module_menulis.png',
+                  emoji: '✏️',
+                  title: 'Menulis',
+                  subtitle: 'Menebalkan\nHuruf',
+                  color: AppColors.menulisColor,
+                  route: '/menulis',
+                  delay: 80,
+                  bgColor: const Color(0xFF66BB6A),
+                  shadowColor: const Color(0xFF2E7D32),
                 ),
-              ),
-            ],
+                SizedBox(width: context.sw(12)),
+                _ModuleCard(
+                  imageAsset: 'assets/images/module_berhitung.png',
+                  emoji: '🔢',
+                  title: 'Berhitung',
+                  subtitle: 'Menghitung\n& Menjumlah',
+                  color: AppColors.berhitungColor,
+                  route: '/berhitung',
+                  delay: 160,
+                  bgColor: const Color(0xFFAB47BC),
+                  shadowColor: const Color(0xFF6A1B9A),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
       ),
     );
   }
@@ -436,6 +411,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStat
 
 // ─── Module Card ─────────────────────────────────────────────────
 class _ModuleCard extends ConsumerStatefulWidget {
+  final String? imageAsset;
   final String emoji;
   final String title;
   final String subtitle;
@@ -444,9 +420,9 @@ class _ModuleCard extends ConsumerStatefulWidget {
   final int delay;
   final Color bgColor;
   final Color shadowColor;
-  final bool isSpecial;
 
   const _ModuleCard({
+    this.imageAsset,
     required this.emoji,
     required this.title,
     required this.subtitle,
@@ -455,7 +431,6 @@ class _ModuleCard extends ConsumerStatefulWidget {
     required this.delay,
     required this.bgColor,
     required this.shadowColor,
-    this.isSpecial = false,
   });
 
   @override
@@ -496,18 +471,15 @@ class _ModuleCardState extends ConsumerState<_ModuleCard>
           child: child,
         ),
         child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTapDown: (_) {
             setState(() => _pressed = true);
             _pressController.forward();
           },
-          onTapUp: (_) {
+          onTap: () {
             setState(() => _pressed = false);
             _pressController.reverse();
-            if (widget.route == '/competitive') {
-              _showTeamNameDialog(context);
-            } else {
-              context.push(widget.route);
-            }
+            context.push(widget.route);
           },
           onTapCancel: () {
             setState(() => _pressed = false);
@@ -522,25 +494,23 @@ class _ModuleCardState extends ConsumerState<_ModuleCard>
                 end: Alignment.bottomRight,
                 colors: [
                   widget.bgColor,
-                  widget.shadowColor.withOpacity(0.85),
+                  widget.shadowColor.withValues(alpha: 0.85),
                 ],
               ),
               boxShadow: [
                 BoxShadow(
-                  color: widget.shadowColor.withOpacity(_pressed ? 0.7 : 0.45),
+                  color: widget.shadowColor.withValues(alpha: _pressed ? 0.7 : 0.45),
                   blurRadius: _pressed ? 6 : 16,
                   offset: Offset(0, _pressed ? 2 : 8),
                   spreadRadius: _pressed ? 0 : 1,
                 ),
                 BoxShadow(
-                  color: Colors.white.withOpacity(0.1),
+                  color: Colors.white.withValues(alpha: 0.1),
                   blurRadius: 4,
                   offset: const Offset(-2, -2),
                 ),
               ],
-              border: widget.isSpecial
-                  ? Border.all(color: Colors.white.withOpacity(0.7), width: 2.5)
-                  : null,
+              
             ),
             child: Stack(
               alignment: Alignment.center,
@@ -561,7 +531,7 @@ class _ModuleCardState extends ConsumerState<_ModuleCard>
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          Colors.white.withOpacity(0.2),
+                          Colors.white.withValues(alpha: 0.2),
                           Colors.transparent,
                         ],
                       ),
@@ -577,20 +547,33 @@ class _ModuleCardState extends ConsumerState<_ModuleCard>
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      // Emoji in circle
+                      // 3D Game Icon / Asset in circle
                       Container(
-                        width: context.sw(75),
-                        height: context.sw(75),
+                        width: context.sw(90),
+                        height: context.sw(90),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: Colors.white.withOpacity(0.25),
+                          color: Colors.white.withValues(alpha: 0.25),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.12),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
                         ),
-                        child: Center(
-                          child: Text(
-                            widget.emoji,
-                            style: TextStyle(fontSize: context.sw(42)),
-                          ),
-                        ),
+                        padding: EdgeInsets.all(context.sw(8)),
+                        child: widget.imageAsset != null
+                            ? Image.asset(
+                                widget.imageAsset!,
+                                fit: BoxFit.contain,
+                              )
+                            : Center(
+                                child: Text(
+                                  widget.emoji,
+                                  style: TextStyle(fontSize: context.sw(42)),
+                                ),
+                              ),
                       ),
                       SizedBox(height: context.sh(12)),
                       Text(
@@ -602,7 +585,7 @@ class _ModuleCardState extends ConsumerState<_ModuleCard>
                           color: Colors.white,
                           shadows: [
                             Shadow(
-                              color: Colors.black.withOpacity(0.3),
+                              color: Colors.black.withValues(alpha: 0.3),
                               blurRadius: 4,
                               offset: const Offset(1, 2),
                             ),
@@ -620,130 +603,6 @@ class _ModuleCardState extends ConsumerState<_ModuleCard>
               )
               .fadeIn(duration: 400.ms)
               .slideY(begin: 0.4, end: 0, curve: Curves.easeOut),
-        ),
-      ),
-    );
-  }
-
-  void _showTeamNameDialog(BuildContext context) {
-    final blueCtrl = TextEditingController(text: 'Tim Biru');
-    final redCtrl = TextEditingController(text: 'Tim Merah');
-
-    showDialog(
-      context: context,
-      barrierColor: Colors.black54,
-      builder: (ctx) {
-        return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          backgroundColor: AppColors.background,
-          child: SingleChildScrollView(
-            child: Container(
-              width: context.sw(340),
-            padding: EdgeInsets.symmetric(
-              horizontal: context.sw(24),
-              vertical: context.sh(20),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // ── Title ──────────────────────────────────
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text('⚔️', style: TextStyle(fontSize: context.fs(26))),
-                    SizedBox(width: context.sw(8)),
-                    Text(
-                      'Nama Tim',
-                      style: GoogleFonts.nunito(
-                        fontSize: context.fs(22),
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.textDark,
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: context.sh(18)),
-                
-                // ── Fields ─────────────────────────────────
-                _buildTeamField(context, blueCtrl, 'Tim Kiri (Biru)', AppColors.teamBlue, Icons.person),
-                SizedBox(height: context.sh(12)),
-                _buildTeamField(context, redCtrl, 'Tim Kanan (Merah)', AppColors.teamRed, Icons.person),
-                SizedBox(height: context.sh(24)),
-
-                // ── Play Button ────────────────────────────
-                SizedBox(
-                  width: context.sw(200),
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      ref.read(competitiveProvider.notifier).setTeamNames(
-                            blueCtrl.text.isEmpty ? 'Tim Biru' : blueCtrl.text,
-                            redCtrl.text.isEmpty ? 'Tim Merah' : redCtrl.text,
-                          );
-                      context.push(widget.route);
-                    },
-                    icon: const Icon(Icons.play_arrow_rounded, size: 24),
-                    label: Text(
-                      'Mulai!',
-                      style: GoogleFonts.nunito(
-                        fontWeight: FontWeight.w800,
-                        fontSize: context.fs(16),
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.competitiveColor,
-                      foregroundColor: Colors.white,
-                      padding: EdgeInsets.symmetric(vertical: context.sh(12)),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      elevation: 4,
-                      shadowColor: AppColors.competitiveColor.withOpacity(0.5),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildTeamField(BuildContext context, TextEditingController ctrl, String label, Color color, IconData icon) {
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: context.sw(14),
-        vertical: context.sh(4),
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-        border: Border.all(color: color.withOpacity(0.3), width: 2),
-      ),
-      child: TextField(
-        controller: ctrl,
-        style: GoogleFonts.nunito(
-          fontSize: context.fs(16),
-          fontWeight: FontWeight.w700,
-          color: color,
-        ),
-        decoration: InputDecoration(
-          labelText: label,
-          labelStyle: GoogleFonts.nunito(
-            color: color.withOpacity(0.7),
-            fontWeight: FontWeight.w700,
-          ),
-          border: InputBorder.none,
-          icon: Icon(icon, color: color),
         ),
       ),
     );

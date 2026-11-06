@@ -316,7 +316,7 @@ class _LandingScreenState extends ConsumerState<LandingScreen>
       },
       child: GestureDetector(
         onTap: () {
-          context.go('/');
+          context.go('/mode-select');
         },
         child:
             Container(

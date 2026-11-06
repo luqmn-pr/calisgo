@@ -33,3 +33,15 @@ flutter:
     - assets/images/
     - assets/sounds/
     - assets/audio/
+    - assets/tema/tumbuhan/trees/
+    - assets/tema/tumbuhan/items/
+    - assets/tema/tumbuhan/baskets/
+    - assets/tema/tumbuhan/coloring/
+    - assets/tema/tumbuhan/reference/
+    - assets/tema/tumbuhan/ui/
+    - assets/tema/tumbuhan/backgrounds/
+    - assets/tema/binatang/items/
+    - assets/tema/diriku/items/
+    - assets/tema/lingkungan/items/
+    - assets/game/ui/
+    - assets/game/berhitung/

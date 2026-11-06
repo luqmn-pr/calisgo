@@ -7,11 +7,13 @@ class BerhitungItem {
   final String emoji;
   final String nama;
   final Color color;
+  final String? assetPath;
 
   const BerhitungItem({
     required this.emoji,
     required this.nama,
     required this.color,
+    this.assetPath,
   });
 }
 
@@ -48,14 +50,14 @@ class BerhitungData {
   BerhitungData._();
 
   static const List<BerhitungItem> items = [
-    BerhitungItem(emoji: '🍎', nama: 'apel', color: Color(0xFFE53935)),
-    BerhitungItem(emoji: '⭐', nama: 'bintang', color: Color(0xFFFFCA28)),
-    BerhitungItem(emoji: '🌸', nama: 'bunga', color: Color(0xFFF48FB1)),
-    BerhitungItem(emoji: '🎈', nama: 'balon', color: Color(0xFF42A5F5)),
-    BerhitungItem(emoji: '🍭', nama: 'permen', color: Color(0xFFAB47BC)),
-    BerhitungItem(emoji: '🚀', nama: 'roket', color: Color(0xFF26C6DA)),
-    BerhitungItem(emoji: '🌈', nama: 'pelangi', color: Color(0xFF66BB6A)),
-    BerhitungItem(emoji: '🎵', nama: 'not', color: Color(0xFFFF7043)),
+    BerhitungItem(emoji: '🍎', nama: 'apel', color: Color(0xFFE53935), assetPath: 'assets/game/berhitung/item_apel.png'),
+    BerhitungItem(emoji: '⭐', nama: 'bintang', color: Color(0xFFFFCA28), assetPath: 'assets/game/berhitung/item_bintang.png'),
+    BerhitungItem(emoji: '🌸', nama: 'bunga', color: Color(0xFFF48FB1), assetPath: 'assets/game/berhitung/item_bunga.png'),
+    BerhitungItem(emoji: '🎈', nama: 'balon', color: Color(0xFF42A5F5), assetPath: 'assets/game/berhitung/item_balon.png'),
+    BerhitungItem(emoji: '🍭', nama: 'permen', color: Color(0xFFAB47BC), assetPath: 'assets/game/berhitung/item_permen.png'),
+    BerhitungItem(emoji: '🚀', nama: 'roket', color: Color(0xFF26C6DA), assetPath: 'assets/game/berhitung/item_roket.png'),
+    BerhitungItem(emoji: '🌈', nama: 'pelangi', color: Color(0xFF66BB6A), assetPath: 'assets/game/berhitung/item_pelangi.png'),
+    BerhitungItem(emoji: '🎵', nama: 'not', color: Color(0xFFFF7043), assetPath: 'assets/game/berhitung/item_not.png'),
   ];
 
   static List<BerhitungSoal> generateSoalList() {

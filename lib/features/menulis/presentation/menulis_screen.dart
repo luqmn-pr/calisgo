@@ -60,7 +60,7 @@ class MenulisScreen extends ConsumerWidget {
                         // Title
                         Row(
                           children: [
-                            const Text('✏️', style: TextStyle(fontSize: 32)),
+                            Image.asset('assets/images/module_menulis.png', width: 38, height: 38, fit: BoxFit.contain),
                             const SizedBox(width: 8),
                             Text(
                               'Menulis',
@@ -441,11 +441,16 @@ class _FeedbackOverlay extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   (isCorrect
-                      ? ColorFiltered(
-                          colorFilter: ColorFilter.mode(AppColors.correct, BlendMode.srcIn),
-                          child: const Text('✔️', style: TextStyle(fontSize: 120)),
+                      ? Icon(
+                          Icons.check_circle_rounded,
+                          color: AppColors.correct,
+                          size: 120,
                         )
-                      : const Text('❌', style: TextStyle(fontSize: 120)))
+                      : const Icon(
+                          Icons.cancel_rounded,
+                          color: Colors.red,
+                          size: 120,
+                        ))
                     .animate()
                     .scale(curve: Curves.elasticOut)
                     .then(delay: !isCorrect ? 0.ms : null)

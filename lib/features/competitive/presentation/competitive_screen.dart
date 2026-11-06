@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -7,9 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../../core/audio/audio_provider.dart';
-import '../../../core/audio/audio_service.dart';
-import '../../../core/audio/sound_generator.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/competitive_questions.dart';
 import '../domain/competitive_provider.dart';
@@ -131,6 +127,7 @@ class _GameBody extends ConsumerWidget {
 
     return Row(
       children: [
+        // Tim Biru (Kiri - Menghadap Normal Smartboard)
         Expanded(
           child: _TeamPanel(
             state: state,
@@ -139,16 +136,15 @@ class _GameBody extends ConsumerWidget {
             sh: sh,
           ),
         ),
+        // Pembatas Tengah (Center Divider - Upright)
         _CenterDivider(state: state, dividerW: dividerW, sh: sh),
+        // Tim Merah (Kanan - Menghadap Normal Sejajar Smartboard)
         Expanded(
-          child: Transform.rotate(
-            angle: math.pi,
-            child: _TeamPanel(
-              state: state,
-              isBlue: false,
-              sw: (sw - dividerW) / 2,
-              sh: sh,
-            ),
+          child: _TeamPanel(
+            state: state,
+            isBlue: false,
+            sw: (sw - dividerW) / 2,
+            sh: sh,
           ),
         ),
       ],
@@ -323,14 +319,16 @@ class _TeamPanelState extends ConsumerState<_TeamPanel> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           (t.lastIsCorrect
-                                  ? ColorFiltered(
-                                      colorFilter: const ColorFilter.mode(Colors.green, BlendMode.srcIn),
-                                      child: Text('✔️', style: TextStyle(fontSize: widget.sh * 0.15)),
-                                    )
-                                  : ColorFiltered(
-                                      colorFilter: const ColorFilter.mode(AppColors.incorrect, BlendMode.srcIn),
-                                      child: Text('❌', style: TextStyle(fontSize: widget.sh * 0.15)),
-                                    ))
+                              ? Icon(
+                                  Icons.check_circle_rounded,
+                                  color: Colors.green,
+                                  size: widget.sh * 0.15,
+                                )
+                              : Icon(
+                                  Icons.cancel_rounded,
+                                  color: AppColors.incorrect,
+                                  size: widget.sh * 0.15,
+                                ))
                               .animate(key: ValueKey('icon_${t.lastFeedback}'))
                               .scale(curve: Curves.elasticOut)
                               .then(delay: t.lastIsCorrect ? null : 0.ms)
@@ -382,7 +380,7 @@ class _TeamPanelState extends ConsumerState<_TeamPanel> {
         key: ValueKey('membaca_${widget.isBlue}_$qi'),
         challenge: challenge,
         teamColor: teamColor,
-        isFlipped: !widget.isBlue,
+        isFlipped: false,
         questionIndex: qi,
         onComplete: () => widget.isBlue
             ? ref.read(competitiveProvider.notifier).completeBlue()
@@ -416,7 +414,7 @@ class _TeamPanelState extends ConsumerState<_TeamPanel> {
         key: ValueKey('berhitung_${widget.isBlue}_$qi'),
         challenge: challenge,
         teamColor: teamColor,
-        isFlipped: !widget.isBlue,
+        isFlipped: false,
         questionIndex: qi,
         onComplete: () => widget.isBlue
             ? ref.read(competitiveProvider.notifier).completeBlue()
@@ -456,7 +454,9 @@ class _TeamHeader extends StatelessWidget {
       child: Row(
         children: [
           Text(
-            isBlue ? '🔵 ${team.teamName}' : '🔴 ${team.teamName}',
+            isBlue
+                ? '🔵 ${team.teamName.isEmpty ? "Tim Biru" : team.teamName}'
+                : '🔴 ${team.teamName.isEmpty ? "Tim Merah" : team.teamName}',
             style: TextStyle(
               color: teamColor,
               fontWeight: FontWeight.w900,
@@ -697,18 +697,21 @@ class _CenterDivider extends StatelessWidget {
     final fs = (dividerW * 0.25).clamp(8.0, 14.0);
     final timerFs = (dividerW * 0.38).clamp(14.0, 22.0);
 
-    Widget buildTimer(int timeLeft, bool isFinished) {
+    Widget buildTimer(int timeLeft, bool isFinished, [Color? teamColor]) {
       final isUrgent = timeLeft <= 10 && !isFinished && state.phase != GamePhase.countdown;
       return AnimatedContainer(
         duration: const Duration(milliseconds: 300),
         padding: EdgeInsets.symmetric(
-          horizontal: dividerW * 0.12,
-          vertical: sh * 0.01,
+          horizontal: dividerW * 0.10,
+          vertical: sh * 0.008,
         ),
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: isUrgent ? 0.25 : 0.1),
-          borderRadius: BorderRadius.circular(8),
-          border: isUrgent ? Border.all(color: Colors.red.shade400, width: 2) : null,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isUrgent ? Colors.red.shade400 : (teamColor?.withValues(alpha: 0.6) ?? Colors.white24),
+            width: isUrgent ? 2 : 1.5,
+          ),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -749,39 +752,70 @@ class _CenterDivider extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          // BLUE TEAM SIDE
+          // Tombol Keluar / Kembali ke Menu di Atas
+          GestureDetector(
+            onTap: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go('/mode-select');
+              }
+            },
+            child: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.2),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.close_rounded,
+                color: Colors.white,
+                size: 14,
+              ),
+            ),
+          ),
+          SizedBox(height: sh * 0.025),
+
+          // TIM BIRU (Kiri - Upright)
           Text(
             _phaseIcon(state.blueTeam.activePhase),
             style: TextStyle(fontSize: fs * 1.3),
           ),
-          SizedBox(height: sh * 0.01),
-          buildTimer(state.blueTeam.timeLeft, state.blueTeam.activePhase == GamePhase.finished),
+          SizedBox(height: sh * 0.008),
+          buildTimer(
+            state.blueTeam.timeLeft,
+            state.blueTeam.activePhase == GamePhase.finished,
+            _Colors.teamBlue,
+          ),
           
-          SizedBox(height: sh * 0.02),
-          const Text(
-            'VS',
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w900,
-              fontSize: 11,
+          SizedBox(height: sh * 0.015),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: const Text(
+              'VS',
+              style: TextStyle(
+                color: Colors.amberAccent,
+                fontWeight: FontWeight.w900,
+                fontSize: 11,
+              ),
             ),
           ),
-          SizedBox(height: sh * 0.02),
+          SizedBox(height: sh * 0.015),
 
-          // RED TEAM SIDE (Rotated)
-          Transform.rotate(
-            angle: math.pi,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                buildTimer(state.redTeam.timeLeft, state.redTeam.activePhase == GamePhase.finished),
-                SizedBox(height: sh * 0.01),
-                Text(
-                  _phaseIcon(state.redTeam.activePhase),
-                  style: TextStyle(fontSize: fs * 1.3),
-                ),
-              ],
-            ),
+          // TIM MERAH (Kanan - Upright, Tidak Terbalik!)
+          buildTimer(
+            state.redTeam.timeLeft,
+            state.redTeam.activePhase == GamePhase.finished,
+            _Colors.teamRed,
+          ),
+          SizedBox(height: sh * 0.008),
+          Text(
+            _phaseIcon(state.redTeam.activePhase),
+            style: TextStyle(fontSize: fs * 1.3),
           ),
         ],
       ),
@@ -932,7 +966,7 @@ class _ResultOverlay extends StatelessWidget {
                     ),
                     SizedBox(width: containerW * 0.04),
                     ElevatedButton.icon(
-                      onPressed: () => context.go('/'),
+                      onPressed: () { if (context.canPop()) { context.pop(); } else { context.go('/mode-select'); } },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.grey.shade600,
                         foregroundColor: Colors.white,

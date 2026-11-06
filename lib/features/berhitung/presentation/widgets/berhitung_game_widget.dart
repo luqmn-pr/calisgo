@@ -4,6 +4,7 @@ import 'berhitung_drag_game.dart';
 
 class BerhitungGameWidget extends StatefulWidget {
   final String emoji;
+  final String? assetPath;
   final int totalSpawned;
   final int initialInBox;
   final int currentIndex;
@@ -12,6 +13,7 @@ class BerhitungGameWidget extends StatefulWidget {
   const BerhitungGameWidget({
     super.key,
     required this.emoji,
+    this.assetPath,
     required this.totalSpawned,
     required this.initialInBox,
     required this.currentIndex,
@@ -34,6 +36,7 @@ class _BerhitungGameWidgetState extends State<BerhitungGameWidget> {
   void _initGame() {
     _game = BerhitungDragGame(
       emoji: widget.emoji,
+      assetPath: widget.assetPath,
       totalSpawned: widget.totalSpawned,
       initialInBox: widget.initialInBox,
       onCountChanged: widget.onCountChanged,
