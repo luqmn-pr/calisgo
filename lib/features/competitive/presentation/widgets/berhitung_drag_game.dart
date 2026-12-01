@@ -205,7 +205,7 @@ class DropZoneComponent extends PositionComponent {
     );
 
     _labelText = TextComponent(
-      text: '📦 Kotak\nJawaban',
+      text: 'Kotak\nJawaban',
       textRenderer: TextPaint(
         style: const TextStyle(
           fontSize: 16,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/menulis_provider.dart';
+import '../../domain/tracing_validator.dart';
 import './tracing_painter.dart';
 
 
@@ -44,9 +45,6 @@ class TracingCanvas extends ConsumerWidget {
   }
 
   Offset _normalize(Offset local, Size size) {
-    return Offset(
-      (local.dx / size.width).clamp(0.0, 1.0),
-      (local.dy / size.height).clamp(0.0, 1.0),
-    );
+    return TracingValidator.unmapToLetterBox(local, size);
   }
 }

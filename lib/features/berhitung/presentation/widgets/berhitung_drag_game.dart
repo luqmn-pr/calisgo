@@ -41,7 +41,9 @@ class BerhitungDragGame extends FlameGame with DragCallbacks {
         final data = await rootBundle.load(assetPath!);
         final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
         loadedItemImage = (await codec.getNextFrame()).image;
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('BerhitungDragGame image load fallback to emoji ($assetPath): $e');
+      }
     }
 
     final zoneW = size.x * 0.45;
@@ -226,7 +228,7 @@ class DropZoneComponent extends PositionComponent {
   void _init() {
     _bg = RectangleComponent(
       size: size,
-      paint: Paint()..color = color.withOpacity(0.15),
+      paint: Paint()..color = color.withValues(alpha: 0.15),
     );
 
     _border = RectangleComponent(

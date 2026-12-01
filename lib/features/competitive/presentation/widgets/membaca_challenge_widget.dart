@@ -148,7 +148,7 @@ class _MembacaChallengeWidgetState extends State<MembacaChallengeWidget> {
 
           // ── Instruksi ─────────────────────────────────────
           Text(
-            'Susun suku kata yang benar! 👇',
+            'Susun suku kata yang benar!',
             style: TextStyle(
               fontSize: h * 0.04,
               color: widget.teamColor.withValues(alpha: 0.7),

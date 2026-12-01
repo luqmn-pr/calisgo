@@ -61,7 +61,7 @@ class ModeSelectScreen extends ConsumerWidget {
                   child: Padding(
                     padding: EdgeInsets.symmetric(horizontal: context.sw(16)),
                     child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         // 1. Tematik
                         Expanded(
@@ -81,7 +81,7 @@ class ModeSelectScreen extends ConsumerWidget {
                           ),
                         ),
 
-                        SizedBox(width: context.sw(12)),
+                        SizedBox(width: context.sw(20)),
 
                         // 2. Calistung
                         Expanded(
@@ -101,7 +101,7 @@ class ModeSelectScreen extends ConsumerWidget {
                           ),
                         ),
 
-                        SizedBox(width: context.sw(12)),
+                        SizedBox(width: context.sw(20)),
 
                         // 3. Bermain Bersama
                         Expanded(
@@ -167,23 +167,14 @@ class ModeSelectScreen extends ConsumerWidget {
           ),
         ],
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text('✨', style: TextStyle(fontSize: context.fs(16))),
-          SizedBox(width: context.sw(8)),
-          Text(
-            'Pilih Menu',
-            style: GoogleFonts.fredoka(
-              fontSize: context.fs(22),
-              fontWeight: FontWeight.w700,
-              color: AppColors.textDark,
-              letterSpacing: 0.6,
-            ),
-          ),
-          SizedBox(width: context.sw(8)),
-          Text('✨', style: TextStyle(fontSize: context.fs(16))),
-        ],
+      child: Text(
+        'Pilih Menu',
+        style: GoogleFonts.fredoka(
+          fontSize: context.fs(24),
+          fontWeight: FontWeight.w700,
+          color: AppColors.textDark,
+          letterSpacing: 0.6,
+        ),
       ),
     ).animate().fadeIn(duration: 350.ms).slideY(begin: -0.4, end: 0);
   }
@@ -213,12 +204,23 @@ class ModeSelectScreen extends ConsumerWidget {
             Positioned(
               bottom: context.sh(16),
               left: context.sw(20),
-              child: const Text('⭐', style: TextStyle(fontSize: 16)),
+              child: Icon(
+                Icons.star_rounded,
+                size: context.fs(20),
+                color: const Color(0xFFFFD54F),
+              ),
             ),
             Positioned(
-              bottom: context.sh(18),
+              bottom: context.sh(20),
               right: context.sw(24),
-              child: const Text('🌟', style: TextStyle(fontSize: 15)),
+              child: Opacity(
+                opacity: 0.9,
+                child: Icon(
+                  Icons.star_rounded,
+                  size: context.fs(16),
+                  color: const Color(0xFFFFF176),
+                ),
+              ),
             ),
           ],
         ),
@@ -238,8 +240,8 @@ class ModeSelectScreen extends ConsumerWidget {
           context.go('/landing');
         },
         child: Container(
-          width: context.sw(42),
-          height: context.sw(42),
+          width: context.sh(46),
+          height: context.sh(46),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: const Color(0xFFEF5350),
@@ -260,7 +262,7 @@ class ModeSelectScreen extends ConsumerWidget {
           child: Icon(
             Icons.arrow_back_rounded,
             color: Colors.white,
-            size: context.sw(22),
+            size: context.fs(24),
           ),
         ),
       ).animate().fadeIn(duration: 300.ms).scale(),
@@ -306,12 +308,12 @@ class ModeSelectScreen extends ConsumerWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('⭐', style: TextStyle(fontSize: 14)),
+                  const Icon(Icons.star_rounded, color: Color(0xFFFFB300), size: 14),
                   SizedBox(width: context.sw(6)),
                   Text(
                     'Buku Siswa',
                     style: GoogleFonts.nunito(
-                      fontSize: context.fs(12),
+                      fontSize: context.fs(13),
                       fontWeight: FontWeight.w900,
                       color: const Color(0xFFE65100),
                     ),
@@ -330,8 +332,8 @@ class ModeSelectScreen extends ConsumerWidget {
               SettingsDialog.show(context);
             },
             child: Container(
-              width: context.sw(40),
-              height: context.sw(40),
+              width: context.sh(44),
+              height: context.sh(44),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: const Color(0xFF29B6F6),
@@ -352,7 +354,7 @@ class ModeSelectScreen extends ConsumerWidget {
               child: Icon(
                 Icons.settings_rounded,
                 color: Colors.white,
-                size: context.sw(22),
+                size: context.fs(22),
               ),
             ),
           ).animate().fadeIn(duration: 300.ms).scale(),
@@ -363,97 +365,149 @@ class ModeSelectScreen extends ConsumerWidget {
 
   /// Dialog Nama Tim Kompetisi
   void _showTeamNameDialog(BuildContext context, WidgetRef ref) {
-    final blueCtrl = TextEditingController(text: 'Tim Biru');
-    final redCtrl = TextEditingController(text: 'Tim Merah');
-
     showDialog(
       context: context,
       barrierColor: Colors.black54,
-      builder: (ctx) {
-        return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          backgroundColor: Colors.white,
-          child: SingleChildScrollView(
-            child: Container(
-              width: (context.screenWidth * 0.52).clamp(360.0, 480.0),
-              padding: EdgeInsets.symmetric(
-                horizontal: context.sw(20),
-                vertical: context.sh(16),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+      builder: (_) => _TeamNameDialog(
+        onStart: (blueName, redName) {
+          ref.read(competitiveProvider.notifier).setTeamNames(blueName, redName);
+          context.push('/competitive');
+        },
+      ),
+    );
+  }
+}
+
+class _TeamNameDialog extends StatefulWidget {
+  final void Function(String blueName, String redName) onStart;
+
+  const _TeamNameDialog({required this.onStart});
+
+  @override
+  State<_TeamNameDialog> createState() => _TeamNameDialogState();
+}
+
+class _TeamNameDialogState extends State<_TeamNameDialog> {
+  late final TextEditingController _blueCtrl;
+  late final TextEditingController _redCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _blueCtrl = TextEditingController(text: 'Tim Biru');
+    _redCtrl = TextEditingController(text: 'Tim Merah');
+  }
+
+  @override
+  void dispose() {
+    _blueCtrl.dispose();
+    _redCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      backgroundColor: Colors.white,
+      child: SingleChildScrollView(
+        child: Container(
+          width: (context.screenWidth * 0.52).clamp(360.0, 480.0),
+          padding: EdgeInsets.symmetric(
+            horizontal: context.sw(20),
+            vertical: context.sh(16),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text('🤝', style: TextStyle(fontSize: context.fs(26))),
-                      SizedBox(width: context.sw(8)),
-                      Flexible(
-                        child: Text(
-                          'Bermain Bersama',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.fredoka(
-                            fontSize: context.fs(22),
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textDark,
-                          ),
-                        ),
-                      ),
-                    ],
+                  Icon(
+                    Icons.groups_rounded,
+                    color: const Color(0xFFE65100),
+                    size: context.fs(28),
                   ),
-                  SizedBox(height: context.sh(4)),
-                  Text(
-                    'Siapkan nama 2 tim untuk bermain bergantian di satu layar!',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.nunito(
-                      fontSize: context.fs(12),
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textMedium,
-                    ),
-                  ),
-                  SizedBox(height: context.sh(14)),
-                  _buildTeamField(context, blueCtrl, 'Tim Biru (Kiri)', const Color(0xFF1565C0), Icons.face_rounded),
-                  SizedBox(height: context.sh(10)),
-                  _buildTeamField(context, redCtrl, 'Tim Merah (Kanan)', const Color(0xFFC62828), Icons.face_3_rounded),
-                  SizedBox(height: context.sh(18)),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        ref.read(competitiveProvider.notifier).setTeamNames(
-                              blueCtrl.text.trim().isEmpty ? 'Tim Biru' : blueCtrl.text.trim(),
-                              redCtrl.text.trim().isEmpty ? 'Tim Merah' : redCtrl.text.trim(),
-                            );
-                        context.push('/competitive');
-                      },
-                      icon: const Icon(Icons.play_arrow_rounded, size: 24),
-                      label: Text(
-                        'Mulai Bermain! 🌟',
-                        style: GoogleFonts.nunito(
-                          fontWeight: FontWeight.w900,
-                          fontSize: context.fs(16),
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFE65100),
-                        foregroundColor: Colors.white,
-                        padding: EdgeInsets.symmetric(vertical: context.sh(12)),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        elevation: 4,
-                        shadowColor: const Color(0xFFE65100).withValues(alpha: 0.5),
+                  SizedBox(width: context.sw(8)),
+                  Flexible(
+                    child: Text(
+                      'Bermain Bersama',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.fredoka(
+                        fontSize: context.fs(22),
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textDark,
                       ),
                     ),
                   ),
                 ],
               ),
-            ),
+              SizedBox(height: context.sh(4)),
+              Text(
+                'Siapkan nama 2 tim untuk bermain bergantian di satu layar!',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.nunito(
+                  fontSize: context.fs(12),
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textMedium,
+                ),
+              ),
+              SizedBox(height: context.sh(14)),
+              _buildTeamField(
+                context,
+                _blueCtrl,
+                'Tim Biru (Kiri)',
+                const Color(0xFF1565C0),
+                Icons.face_rounded,
+              ),
+              SizedBox(height: context.sh(10)),
+              _buildTeamField(
+                context,
+                _redCtrl,
+                'Tim Merah (Kanan)',
+                const Color(0xFFC62828),
+                Icons.face_3_rounded,
+              ),
+              SizedBox(height: context.sh(18)),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    final blue = _blueCtrl.text.trim().isEmpty
+                        ? 'Tim Biru'
+                        : _blueCtrl.text.trim();
+                    final red = _redCtrl.text.trim().isEmpty
+                        ? 'Tim Merah'
+                        : _redCtrl.text.trim();
+                    Navigator.pop(context);
+                    widget.onStart(blue, red);
+                  },
+                  icon: const Icon(Icons.play_arrow_rounded, size: 24),
+                  label: Text(
+                    'Mulai Bermain!',
+                    style: GoogleFonts.nunito(
+                      fontWeight: FontWeight.w900,
+                      fontSize: context.fs(16),
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFE65100),
+                    foregroundColor: Colors.white,
+                    padding: EdgeInsets.symmetric(vertical: context.sh(12)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    elevation: 4,
+                    shadowColor:
+                        const Color(0xFFE65100).withValues(alpha: 0.5),
+                  ),
+                ),
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -590,53 +644,54 @@ class _FloatingMenuItemState extends State<_FloatingMenuItem>
           );
         },
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // ── 1. Floating Icon dengan Ground Shadow ────────────────────────
-            Expanded(
-              child: Center(
-                child: Stack(
-                  alignment: Alignment.center,
-                  clipBehavior: Clip.none,
-                  children: [
-                    // Bayangan di tanah (Ground Shadow) yang mengecil saat melayang
-                    Positioned(
-                      bottom: -context.sh(8),
-                      child: Container(
-                        width: context.sw(90),
-                        height: context.sh(14),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.16),
-                              blurRadius: 16,
-                              spreadRadius: 2,
-                            ),
-                            BoxShadow(
-                              color: widget.glowColor.withValues(alpha: 0.35),
-                              blurRadius: 24,
-                              spreadRadius: 4,
-                            ),
-                          ],
+            // ── 1. Floating 3D Medallion (Ukuran Besar & Proporsional) ─────────
+            Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: [
+                // Ground shadow langsung pas di bawah medali
+                Positioned(
+                  bottom: -context.sh(4),
+                  child: Container(
+                    width: context.sh(125),
+                    height: context.sh(15),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.20),
+                          blurRadius: 16,
+                          spreadRadius: 2,
                         ),
-                      ),
+                        BoxShadow(
+                          color: widget.glowColor.withValues(alpha: 0.35),
+                          blurRadius: 22,
+                          spreadRadius: 4,
+                        ),
+                      ],
                     ),
-
-                    // Gambar Icon Mengambang Tanpa Card
-                    Image.asset(
-                      widget.imageAsset,
-                      fit: BoxFit.contain,
-                      filterQuality: FilterQuality.high,
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+
+                // Gambar Medali 3D Mengambang (Besar, Megah & Proporsional)
+                SizedBox(
+                  width: context.sh(195),
+                  height: context.sh(195),
+                  child: Image.asset(
+                    widget.imageAsset,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.high,
+                  ),
+                ),
+              ],
             ),
 
-            SizedBox(height: context.sh(6)),
+            SizedBox(height: context.sh(8)),
 
-            // ── 2. Judul Game (Tebal, Playful, Shadow Gelap) ─────────────────
+            // ── 2. Judul Game (Snug & Dekat di Bawah Medali) ──────────────────
             Text(
               widget.title,
               maxLines: 1,
@@ -649,7 +704,7 @@ class _FloatingMenuItemState extends State<_FloatingMenuItem>
                 letterSpacing: 0.5,
                 shadows: [
                   Shadow(
-                    color: Colors.white.withValues(alpha: 0.9),
+                    color: Colors.white.withValues(alpha: 0.95),
                     blurRadius: 4,
                     offset: const Offset(0, 1.5),
                   ),
@@ -661,16 +716,16 @@ class _FloatingMenuItemState extends State<_FloatingMenuItem>
               ),
             ),
 
-            SizedBox(height: context.sh(2)),
+            SizedBox(height: context.sh(4)),
 
-            // ── 3. Subtitle ──────────────────────────────────────────────────
+            // ── 3. Subtitle Pill ──────────────────────────────────────────
             Container(
               padding: EdgeInsets.symmetric(
-                horizontal: context.sw(10),
-                vertical: context.sh(2.5),
+                horizontal: context.sw(12),
+                vertical: context.sh(3),
               ),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.75),
+                color: Colors.white.withValues(alpha: 0.85),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: widget.accentColor.withValues(alpha: 0.25),
@@ -683,7 +738,7 @@ class _FloatingMenuItemState extends State<_FloatingMenuItem>
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: GoogleFonts.nunito(
-                  fontSize: context.fs(11),
+                  fontSize: context.fs(12),
                   fontWeight: FontWeight.w800,
                   color: widget.accentColor,
                 ),
@@ -695,7 +750,7 @@ class _FloatingMenuItemState extends State<_FloatingMenuItem>
             // ── 4. Tactile 3D Action Pill Button ─────────────────────────────
             Container(
               padding: EdgeInsets.symmetric(
-                horizontal: context.sw(26),
+                horizontal: context.sw(28),
                 vertical: context.sh(7),
               ),
               decoration: BoxDecoration(
@@ -724,16 +779,16 @@ class _FloatingMenuItemState extends State<_FloatingMenuItem>
                   Text(
                     'Pilih',
                     style: GoogleFonts.nunito(
-                      fontSize: context.fs(13.5),
+                      fontSize: context.fs(14),
                       fontWeight: FontWeight.w900,
                       color: Colors.white,
                       letterSpacing: 0.3,
                     ),
                   ),
                   SizedBox(width: context.sw(5)),
-                  const Icon(
+                  Icon(
                     Icons.arrow_forward_rounded,
-                    size: 16,
+                    size: context.fs(15),
                     color: Colors.white,
                   ),
                 ],

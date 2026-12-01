@@ -5,13 +5,12 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/audio/audio_provider.dart';
-import '../../../core/audio/audio_service.dart';
 import '../../../core/audio/sound_generator.dart';
 import '../../../core/audio/tts_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_sizes.dart';
+import '../../../shared/widgets/score_badge.dart';
 import '../domain/berhitung_provider.dart';
-import '../data/berhitung_data.dart';
 import 'widgets/berhitung_game_widget.dart';
 
 class BerhitungScreen extends ConsumerStatefulWidget {
@@ -36,7 +35,9 @@ class _BerhitungScreenState extends ConsumerState<BerhitungScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final state = ref.read(berhitungProvider);
       if (!state.isFinished) {
-        ref.read(ttsServiceProvider).speak(_getSpokenText(state.currentSoal.pertanyaan));
+        ref
+            .read(ttsServiceProvider)
+            .speak(_getSpokenText(state.currentSoal.pertanyaan));
       }
     });
   }
@@ -45,7 +46,18 @@ class _BerhitungScreenState extends ConsumerState<BerhitungScreen> {
   Widget build(BuildContext context) {
     ref.listen<BerhitungState>(berhitungProvider, (prev, next) {
       if (prev?.currentIndex != next.currentIndex && !next.isFinished) {
-        ref.read(ttsServiceProvider).speak(_getSpokenText(next.currentSoal.pertanyaan));
+        ref
+            .read(ttsServiceProvider)
+            .speak(_getSpokenText(next.currentSoal.pertanyaan));
+      }
+      if (prev?.phase != next.phase) {
+        if (next.phase == BerhitungPhase.correct) {
+          ref.read(audioServiceProvider).playSound(SoundType.correct);
+        } else if (next.phase == BerhitungPhase.incorrect) {
+          ref.read(audioServiceProvider).playSound(SoundType.incorrect);
+        } else if (next.phase == BerhitungPhase.finished) {
+          ref.read(audioServiceProvider).playSound(SoundType.celebration);
+        }
       }
     });
 
@@ -63,8 +75,8 @@ class _BerhitungScreenState extends ConsumerState<BerhitungScreen> {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  AppColors.berhitungColor.withOpacity(0.2),
-                  AppColors.berhitungColor.withOpacity(0.05),
+                  AppColors.berhitungColor.withValues(alpha: 0.2),
+                  AppColors.berhitungColor.withValues(alpha: 0.05),
                 ],
               ),
             ),
@@ -82,7 +94,9 @@ class _BerhitungScreenState extends ConsumerState<BerhitungScreen> {
                     initialInBox: state.objectsInBox,
                     currentIndex: state.currentIndex,
                     onCountChanged: (count) {
-                      ref.read(berhitungProvider.notifier).setObjectsInBox(count);
+                      ref
+                          .read(berhitungProvider.notifier)
+                          .setObjectsInBox(count);
                     },
                   ),
                 ),
@@ -98,72 +112,77 @@ class _BerhitungScreenState extends ConsumerState<BerhitungScreen> {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.berhitungColor,
                             foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                            padding: EdgeInsets.symmetric(horizontal: context.sw(40), vertical: context.sh(16)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: context.sw(40),
+                              vertical: context.sh(16),
+                            ),
                             elevation: 6,
                           ),
-                          child: Text('Cek Jawaban', style: GoogleFonts.nunito(fontWeight: FontWeight.w900, fontSize: context.fs(20))),
+                          child: Text(
+                            'Cek Jawaban',
+                            style: GoogleFonts.nunito(
+                              fontWeight: FontWeight.w900,
+                              fontSize: context.fs(20),
+                            ),
+                          ),
                         ),
                 ),
               ],
             ),
           ),
-          
+
           // Status Feedback Overlay
-          if (state.phase == BerhitungPhase.correct || state.phase == BerhitungPhase.incorrect)
+          if (state.phase == BerhitungPhase.correct ||
+              state.phase == BerhitungPhase.incorrect)
             Align(
               alignment: Alignment.center,
               child: Builder(builder: (context) {
                 final isCorrect = state.phase == BerhitungPhase.correct;
-                if (isCorrect) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    ProviderScope.containerOf(context).read(audioServiceProvider).playSound(SoundType.correct);
-                  });
-                } else {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    ProviderScope.containerOf(context).read(audioServiceProvider).playSound(SoundType.incorrect);
-                  });
-                }
                 return Container(
-                  color: Colors.black.withOpacity(0.3),
+                  color: Colors.black.withValues(alpha: 0.3),
                   alignment: Alignment.center,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       (isCorrect
-                          ? Icon(
-                              Icons.check_circle_rounded,
-                              color: AppColors.correct,
-                              size: 120,
-                            )
-                          : const Icon(
-                              Icons.cancel_rounded,
-                              color: Colors.red,
-                              size: 120,
-                            ))
-                        .animate()
-                        .scale(curve: Curves.elasticOut)
-                        .then(delay: !isCorrect ? 0.ms : null)
-                        .shake(hz: !isCorrect ? 4 : 0),
-                    SizedBox(height: context.sh(16)),
-                    Text(
-                      isCorrect ? 'Hebat!' : 'Salah',
-                      style: GoogleFonts.nunito(
-                        fontSize: context.fs(36),
-                        color: isCorrect ? AppColors.correct : Colors.red,
-                        fontWeight: FontWeight.w900,
-                        shadows: [
-                          Shadow(
-                            color: Colors.white.withValues(alpha: 0.8),
-                            blurRadius: 8,
-                          ),
-                        ],
+                              ? Icon(
+                                  Icons.check_circle_rounded,
+                                  color: AppColors.correct,
+                                  size: context.fs(110),
+                                )
+                              : Icon(
+                                  Icons.cancel_rounded,
+                                  color: AppColors.incorrect,
+                                  size: context.fs(110),
+                                ))
+                          .animate()
+                          .scale(curve: Curves.elasticOut)
+                          .then(delay: !isCorrect ? 0.ms : null)
+                          .shake(hz: !isCorrect ? 4 : 0),
+                      SizedBox(height: context.sh(16)),
+                      Text(
+                        isCorrect ? 'Hebat!' : 'Salah',
+                        style: GoogleFonts.nunito(
+                          fontSize: context.fs(36),
+                          color: isCorrect
+                              ? AppColors.correct
+                              : AppColors.incorrect,
+                          fontWeight: FontWeight.w900,
+                          shadows: [
+                            Shadow(
+                              color: Colors.white.withValues(alpha: 0.8),
+                              blurRadius: 8,
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              );
+                    ],
+                  ),
+                );
               }),
             ),
         ],
@@ -188,10 +207,11 @@ class _TopBar extends StatelessWidget {
         children: [
           GestureDetector(
             onTap: () {
+              ref.read(audioServiceProvider).playSound(SoundType.tap);
               context.pop();
             },
             child: Container(
-              padding: const EdgeInsets.all(12),
+              padding: EdgeInsets.all(context.sw(10)),
               decoration: BoxDecoration(
                 color: AppColors.berhitungColor,
                 shape: BoxShape.circle,
@@ -203,19 +223,31 @@ class _TopBar extends StatelessWidget {
                   ),
                 ],
               ),
-              child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 28),
+              child: Icon(
+                Icons.arrow_back_rounded,
+                color: Colors.white,
+                size: context.fs(24),
+              ),
             ),
           ),
           SizedBox(width: context.sw(20)),
-          Image.asset('assets/images/module_berhitung.png', width: context.sw(42), height: context.sw(42), fit: BoxFit.contain),
+          Image.asset(
+            'assets/images/module_berhitung.png',
+            width: context.sw(42),
+            height: context.sw(42),
+            cacheWidth: 120,
+            fit: BoxFit.contain,
+          ),
           SizedBox(width: context.sw(8)),
           Expanded(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: LinearProgressIndicator(
                 value: state.progress,
-                backgroundColor: AppColors.berhitungColor.withOpacity(0.2),
-                valueColor: const AlwaysStoppedAnimation<Color>(AppColors.berhitungColor),
+                backgroundColor: AppColors.berhitungColor.withValues(alpha: 0.2),
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  AppColors.berhitungColor,
+                ),
                 minHeight: 12,
               ),
             ),
@@ -230,72 +262,12 @@ class _TopBar extends StatelessWidget {
             ),
           ),
           SizedBox(width: context.sw(16)),
-          _ScoreChip(score: state.score),
-        ],
-      ),
-    );
-  }
-}
-
-class _ScoreChip extends StatelessWidget {
-  final int score;
-  const _ScoreChip({required this.score});
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: context.sw(14),
-        vertical: context.sh(5),
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+          ScoreBadge(
+            score: state.score,
+            color: AppColors.berhitungColor,
+            fontSize: context.fs(16),
           ),
         ],
-      ),
-      child: Row(
-        children: [
-          const Text('⭐', style: TextStyle(fontSize: 16)),
-          SizedBox(width: context.sw(6)),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 300),
-            transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-            child: Text(
-              '$score',
-              key: ValueKey(score),
-              style: GoogleFonts.nunito(
-                color: AppColors.berhitungColor,
-                fontWeight: FontWeight.w900,
-                fontSize: context.fs(16),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NavBtn extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onTap;
-  const _NavBtn({required this.icon, required this.onTap});
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: EdgeInsets.all(context.sw(8)),
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.25),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(icon, color: Colors.white, size: context.sw(18)),
       ),
     );
   }
@@ -321,7 +293,7 @@ class _QuestionBanner extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: AppColors.berhitungColor.withOpacity(0.25),
+              color: AppColors.berhitungColor.withValues(alpha: 0.25),
               blurRadius: 14,
               offset: const Offset(0, 4),
             ),
@@ -365,7 +337,7 @@ class _FinishedView extends StatelessWidget {
                 borderRadius: BorderRadius.circular(context.sw(28)),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.berhitungColor.withOpacity(0.3),
+                    color: AppColors.berhitungColor.withValues(alpha: 0.3),
                     blurRadius: 30,
                     spreadRadius: 5,
                   ),
@@ -374,25 +346,21 @@ class _FinishedView extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Builder(builder: (ctx) {
-                    // Play celebration sound when finished view builds
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      ProviderScope.containerOf(ctx).read(audioServiceProvider).playSound(SoundType.celebration);
-                    });
-                    return const Text('🏆', style: TextStyle(fontSize: 64));
-                  })
-                      .animate()
-                      .scale(curve: Curves.elasticOut),
-                  const SizedBox(height: 12),
+                  Icon(
+                    Icons.emoji_events_rounded,
+                    color: Colors.amber.shade600,
+                    size: context.fs(64),
+                  ).animate().scale(curve: Curves.elasticOut),
+                  SizedBox(height: context.sh(12)),
                   Text(
-                    'Selesai! 🎊',
-                    style: GoogleFonts.nunito(
+                    'Selesai!',
+                    style: GoogleFonts.fredoka(
                       fontSize: context.fs(28),
                       color: AppColors.berhitungColor,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: context.sh(8)),
                   Text(
                     '${state.correctCount}/${state.soalList.length} benar ($pct%)',
                     style: GoogleFonts.nunito(
@@ -400,38 +368,38 @@ class _FinishedView extends StatelessWidget {
                       color: AppColors.textMedium,
                     ),
                   ),
-                  Text(
-                    'Skor: ${state.score} ⭐',
-                    style: GoogleFonts.nunito(
-                      fontSize: context.fs(20),
-                      color: AppColors.berhitungColor,
-                      fontWeight: FontWeight.w900,
-                    ),
+                  SizedBox(height: context.sh(6)),
+                  ScoreBadge(
+                    score: state.score,
+                    color: AppColors.berhitungColor,
+                    fontSize: context.fs(20),
                   ),
-                  const SizedBox(height: 20),
+                  SizedBox(height: context.sh(20)),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      ElevatedButton(
+                      ElevatedButton.icon(
                         onPressed: () {
                           ref.read(berhitungProvider.notifier).restart();
                         },
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('Ulangi'),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.berhitungColor,
                           foregroundColor: Colors.white,
                         ),
-                        child: const Text('Ulangi 🔄'),
                       ),
-                      const SizedBox(width: 12),
-                      ElevatedButton(
+                      SizedBox(width: context.sw(12)),
+                      ElevatedButton.icon(
                         onPressed: () {
                           context.go('/');
                         },
+                        icon: const Icon(Icons.home_rounded),
+                        label: const Text('Menu'),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
                         ),
-                        child: const Text('Menu 🏠'),
                       ),
                     ],
                   ),

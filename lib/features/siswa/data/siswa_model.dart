@@ -67,67 +67,37 @@ class SiswaModel {
     );
   }
 
-  /// 10 Siswa bawaan awal untuk kelas TK
-  static const List<SiswaModel> defaultStudents = [
-    SiswaModel(
-      id: 'siswa_1',
-      nama: 'Budi Pratama',
-      avatar: '👦',
-      colorValue: 0xFF42A5F5, // Blue
-    ),
-    SiswaModel(
-      id: 'siswa_2',
-      nama: 'Siti Rahma',
-      avatar: '👧',
-      colorValue: 0xFFEC407A, // Pink
-    ),
-    SiswaModel(
-      id: 'siswa_3',
-      nama: 'Ahmad Fauzi',
-      avatar: '🦁',
-      colorValue: 0xFFFFA726, // Orange
-    ),
-    SiswaModel(
-      id: 'siswa_4',
-      nama: 'Ayu Lestari',
-      avatar: '🐰',
-      colorValue: 0xFFAB47BC, // Purple
-    ),
-    SiswaModel(
-      id: 'siswa_5',
-      nama: 'Rizky Ramadhan',
-      avatar: '🐯',
-      colorValue: 0xFFFF7043, // Coral
-    ),
-    SiswaModel(
-      id: 'siswa_6',
-      nama: 'Putri Amanda',
-      avatar: '🦄',
-      colorValue: 0xFF26A69A, // Teal
-    ),
-    SiswaModel(
-      id: 'siswa_7',
-      nama: 'Dimas Wahyu',
-      avatar: '🐼',
-      colorValue: 0xFF78909C, // Slate
-    ),
-    SiswaModel(
-      id: 'siswa_8',
-      nama: 'Nabila Cantika',
-      avatar: '🦊',
-      colorValue: 0xFFFFCA28, // Amber
-    ),
-    SiswaModel(
-      id: 'siswa_9',
-      nama: 'Fajar Alamsyah',
-      avatar: '🐨',
-      colorValue: 0xFF66BB6A, // Green
-    ),
-    SiswaModel(
-      id: 'siswa_10',
-      nama: 'Zahra Salsabila',
-      avatar: '🌟',
-      colorValue: 0xFF29B6F6, // Light Blue
-    ),
+  /// Pilihan avatar ceria untuk pembuatan/edit profil murid
+  static const List<String> availableAvatars = [
+    '👦',
+    '👧',
+    '🦁',
+    '🐰',
+    '🐯',
+    '🦄',
+    '🐼',
+    '🦊',
+    '🐨',
+    '🌟',
+    '🐸',
+    '🐧',
+    '🐱',
+    '🐶',
+    '🦋',
+    '🚀',
+  ];
+
+  /// Pilihan warna kartu avatar siswa
+  static const List<int> availableColors = [
+    0xFF42A5F5, // Blue
+    0xFFEC407A, // Pink
+    0xFFFFA726, // Orange
+    0xFFAB47BC, // Purple
+    0xFFFF7043, // Coral
+    0xFF26A69A, // Teal
+    0xFF78909C, // Slate
+    0xFFFFCA28, // Amber
+    0xFF66BB6A, // Green
+    0xFF29B6F6, // Light Blue
   ];
 }

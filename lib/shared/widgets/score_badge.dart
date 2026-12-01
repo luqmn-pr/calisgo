@@ -1,32 +1,38 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_sizes.dart';
 
-/// Badge skor untuk ditampilkan di header per tim
+/// Badge skor responsif untuk ditampilkan di header layar belajar & tim.
 class ScoreBadge extends StatelessWidget {
   final int score;
   final Color? color;
-  final double fontSize;
+  final double? fontSize;
 
   const ScoreBadge({
     super.key,
     required this.score,
     this.color,
-    this.fontSize = 18,
+    this.fontSize,
   });
 
   @override
   Widget build(BuildContext context) {
     final badgeColor = color ?? AppColors.primary;
+    final resolvedFontSize = fontSize ?? context.fs(18);
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: EdgeInsets.symmetric(
+        horizontal: context.sw(14),
+        vertical: context.sh(6),
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: badgeColor.withOpacity(0.3),
+            color: badgeColor.withValues(alpha: 0.25),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -35,8 +41,12 @@ class ScoreBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('⭐', style: TextStyle(fontSize: 16)),
-          const SizedBox(width: 6),
+          Icon(
+            Icons.star_rounded,
+            color: Colors.amber.shade600,
+            size: context.fs(22),
+          ),
+          SizedBox(width: context.sw(6)),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 300),
             transitionBuilder: (child, anim) =>
@@ -44,10 +54,10 @@ class ScoreBadge extends StatelessWidget {
             child: Text(
               '$score',
               key: ValueKey(score),
-              style: TextStyle(
+              style: GoogleFonts.nunito(
                 color: badgeColor,
                 fontWeight: FontWeight.w900,
-                fontSize: fontSize,
+                fontSize: resolvedFontSize,
               ),
             ),
           ),

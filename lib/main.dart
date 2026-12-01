@@ -21,7 +21,10 @@ void main() async {
 
   runApp(
     ProviderScope(
-      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        optionalSharedPreferencesProvider.overrideWithValue(prefs),
+      ],
       child: const CalisgoApp(),
     ),
   );

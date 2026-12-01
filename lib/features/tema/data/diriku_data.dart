@@ -43,8 +43,9 @@ class DirikuData {
       totalItemDipohon: 8,
       targetKeranjang1: 3,
       targetKeranjang2: 4,
-    itemAssetPath: 'assets/tema/diriku/items/item_mata.png',
+      itemAssetPath: 'assets/tema/diriku/items/item_mata.png',
       treeAssetPath: 'assets/tema/diriku/items/item_mata.png',
+      coloringAssetPath: 'assets/tema/diriku/coloring/color_mata.png',
     ),
 
     // 2. Hidung
@@ -83,8 +84,9 @@ class DirikuData {
       totalItemDipohon: 6,
       targetKeranjang1: 2,
       targetKeranjang2: 3,
-    itemAssetPath: 'assets/tema/diriku/items/item_hidung.png',
+      itemAssetPath: 'assets/tema/diriku/items/item_hidung.png',
       treeAssetPath: 'assets/tema/diriku/items/item_hidung.png',
+      coloringAssetPath: 'assets/tema/diriku/coloring/color_hidung.png',
     ),
 
     // 3. Telinga
@@ -123,8 +125,9 @@ class DirikuData {
       totalItemDipohon: 8,
       targetKeranjang1: 4,
       targetKeranjang2: 3,
-    itemAssetPath: 'assets/tema/diriku/items/item_telinga.png',
+      itemAssetPath: 'assets/tema/diriku/items/item_telinga.png',
       treeAssetPath: 'assets/tema/diriku/items/item_telinga.png',
+      coloringAssetPath: 'assets/tema/diriku/coloring/color_telinga.png',
     ),
 
     // 4. Tangan
@@ -163,8 +166,9 @@ class DirikuData {
       totalItemDipohon: 10,
       targetKeranjang1: 5,
       targetKeranjang2: 4,
-    itemAssetPath: 'assets/tema/diriku/items/item_tangan.png',
+      itemAssetPath: 'assets/tema/diriku/items/item_tangan.png',
       treeAssetPath: 'assets/tema/diriku/items/item_tangan.png',
+      coloringAssetPath: 'assets/tema/diriku/coloring/color_tangan.png',
     ),
 
     // 5. Kaki
@@ -203,8 +207,9 @@ class DirikuData {
       totalItemDipohon: 8,
       targetKeranjang1: 3,
       targetKeranjang2: 4,
-    itemAssetPath: 'assets/tema/diriku/items/item_kaki.png',
+      itemAssetPath: 'assets/tema/diriku/items/item_kaki.png',
       treeAssetPath: 'assets/tema/diriku/items/item_kaki.png',
+      coloringAssetPath: 'assets/tema/diriku/coloring/color_kaki.png',
     ),
 
     // 6. Rambut
@@ -243,8 +248,9 @@ class DirikuData {
       totalItemDipohon: 8,
       targetKeranjang1: 3,
       targetKeranjang2: 4,
-    itemAssetPath: 'assets/tema/diriku/items/item_rambut.png',
+      itemAssetPath: 'assets/tema/diriku/items/item_rambut.png',
       treeAssetPath: 'assets/tema/diriku/items/item_rambut.png',
+      coloringAssetPath: 'assets/tema/diriku/coloring/color_rambut.png',
     ),
 
     // 7. Mulut
@@ -283,8 +289,9 @@ class DirikuData {
       totalItemDipohon: 8,
       targetKeranjang1: 4,
       targetKeranjang2: 3,
-    itemAssetPath: 'assets/tema/diriku/items/item_mulut.png',
+      itemAssetPath: 'assets/tema/diriku/items/item_mulut.png',
       treeAssetPath: 'assets/tema/diriku/items/item_mulut.png',
+      coloringAssetPath: 'assets/tema/diriku/coloring/color_mulut.png',
     ),
 
     // 8. Baju
@@ -323,8 +330,9 @@ class DirikuData {
       totalItemDipohon: 8,
       targetKeranjang1: 3,
       targetKeranjang2: 4,
-    itemAssetPath: 'assets/tema/diriku/items/item_baju.png',
+      itemAssetPath: 'assets/tema/diriku/items/item_baju.png',
       treeAssetPath: 'assets/tema/diriku/items/item_baju.png',
+      coloringAssetPath: 'assets/tema/diriku/coloring/color_baju.png',
     ),
   ];
 

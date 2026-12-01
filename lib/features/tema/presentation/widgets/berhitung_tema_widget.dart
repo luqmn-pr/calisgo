@@ -15,7 +15,7 @@ import '../../domain/tumbuhan_provider.dart';
 import '../../../siswa/domain/siswa_provider.dart';
 import '../../../siswa/presentation/widgets/dialog_pilih_siswa.dart';
 import 'petik_buah_game.dart';
-import 'playful_ui_kit.dart';
+import '../../../../shared/widgets/playful_ui_kit.dart';
 
 /// ===========================================================================
 /// BerhitungTemaWidget — Step 4: Petik & Hitung (2 Keranjang)
@@ -78,10 +78,13 @@ class _BerhitungTemaWidgetState extends ConsumerState<BerhitungTemaWidget> {
     _game = PetikBuahGame(
       itemEmoji: widget.plant.itemEmoji,
       totalBuah: widget.plant.totalItemDipohon,
+      targetBlue: widget.plant.targetKeranjang1,
+      targetGreen: widget.plant.targetKeranjang2,
       sourceEmoji: sourceEmoji,
       sourceLabel: sourceLabel,
       itemAssetPath: widget.plant.itemAssetPath,
-      treeAssetPath: widget.plant.treeAssetPath,
+      treeAssetPath:
+          widget.plant.treeBareAssetPath ?? widget.plant.treeAssetPath,
       onBasketChanged: _onBasketChanged,
     );
 
@@ -134,6 +137,7 @@ class _BerhitungTemaWidgetState extends ConsumerState<BerhitungTemaWidget> {
       setState(() => _isSuccess = true);
 
       // Berikan +1 bintang untuk siswa aktif jika bukan mode guru
+      ref.read(tumbuhanProvider.notifier).markStepCompleted(TumbuhanStep.berhitung);
       ref.read(siswaProvider.notifier).beriBintang(widget.plant.id, bintang: 1);
 
       final activeSiswa = ref.read(siswaProvider).activeSiswa;
@@ -148,19 +152,6 @@ class _BerhitungTemaWidgetState extends ConsumerState<BerhitungTemaWidget> {
             'Hitungan belum pas, coba periksa dan hitung kembali buah di dalam keranjang ya!',
           );
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Hitungan belum pas! Coba hitung lagi ya.',
-            style: GoogleFonts.nunito(
-              fontWeight: FontWeight.w800,
-              fontSize: 16,
-            ),
-          ),
-          backgroundColor: const Color(0xFFEF5350),
-          duration: const Duration(seconds: 2),
-        ),
-      );
     }
   }
 
@@ -386,8 +377,8 @@ class _BerhitungTemaWidgetState extends ConsumerState<BerhitungTemaWidget> {
             builder: (ctx) {
               final activeSiswa = ref.watch(siswaProvider).activeSiswa;
               final headline = activeSiswa != null
-                  ? 'HITUNGAN TEPAT, ${activeSiswa.nama.toUpperCase()}! 🧺'
-                  : 'HITUNGAN TEPAT! 🧺';
+                  ? 'HITUNGAN TEPAT, ${activeSiswa.nama.toUpperCase()}!'
+                  : 'HITUNGAN TEPAT!';
               const subheadline =
                   'Kamu berhasil memetik dan membagi buah dengan jumlah yang benar!';
 
@@ -422,7 +413,18 @@ class _BerhitungTemaWidgetState extends ConsumerState<BerhitungTemaWidget> {
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              Text('🧺', style: TextStyle(fontSize: context.fs(44))),
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFE8F5E9),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.shopping_basket_rounded,
+                                  size: context.fs(44),
+                                  color: const Color(0xFF2E7D32),
+                                ),
+                              ),
                               SizedBox(height: context.sh(4)),
                               Text(
                                 headline,
@@ -468,9 +470,17 @@ class _BerhitungTemaWidgetState extends ConsumerState<BerhitungTemaWidget> {
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            Text(
-                                              activeSiswa.avatar,
-                                              style: TextStyle(fontSize: context.fs(18)),
+                                            Container(
+                                              padding: const EdgeInsets.all(2),
+                                              decoration: const BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                color: Color(0xFFFFF3E0),
+                                              ),
+                                              child: const Icon(
+                                                Icons.face_rounded,
+                                                size: 18,
+                                                color: Color(0xFFE65100),
+                                              ),
                                             ),
                                             SizedBox(width: context.sw(6)),
                                             Flexible(
@@ -495,13 +505,24 @@ class _BerhitungTemaWidgetState extends ConsumerState<BerhitungTemaWidget> {
                                                 color: const Color(0xFFFFB300),
                                                 borderRadius: BorderRadius.circular(10),
                                               ),
-                                              child: Text(
-                                                '⭐ ${activeSiswa.totalBintang}',
-                                                style: GoogleFonts.nunito(
-                                                  fontSize: context.fs(10),
-                                                  fontWeight: FontWeight.w900,
-                                                  color: Colors.white,
-                                                ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  const Icon(
+                                                    Icons.star_rounded,
+                                                    size: 11,
+                                                    color: Colors.white,
+                                                  ),
+                                                  SizedBox(width: context.sw(2)),
+                                                  Text(
+                                                    '${activeSiswa.totalBintang}',
+                                                    style: GoogleFonts.nunito(
+                                                      fontSize: context.fs(10),
+                                                      fontWeight: FontWeight.w900,
+                                                      color: Colors.white,
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
                                             ),
                                           ],
@@ -519,7 +540,7 @@ class _BerhitungTemaWidgetState extends ConsumerState<BerhitungTemaWidget> {
                                         borderRadius: BorderRadius.circular(14),
                                       ),
                                       child: Text(
-                                        'Mode Guru (Demonstrasi) ✅',
+                                        'Mode Guru (Demonstrasi)',
                                         style: GoogleFonts.nunito(
                                           fontSize: context.fs(11),
                                           fontWeight: FontWeight.w800,
@@ -575,7 +596,12 @@ class _BerhitungTemaWidgetState extends ConsumerState<BerhitungTemaWidget> {
                                         color: Colors.white,
                                         size: 16,
                                       ),
-                                      label: 'Lanjut Mewarnai 🎨',
+                                      label: 'Lanjut Mewarnai',
+                                      suffixIcon: const Icon(
+                                        Icons.arrow_forward_rounded,
+                                        color: Colors.white,
+                                        size: 16,
+                                      ),
                                       primaryColor: const Color(0xFF4CAF50),
                                       shadowColor: const Color(0xFF2E7D32),
                                       fontSize: context.fs(11),

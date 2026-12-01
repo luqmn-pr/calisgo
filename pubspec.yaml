@@ -17,7 +17,6 @@ dependencies:
   confetti: ^0.8.0
   audioplayers: ^6.1.0
   shared_preferences: ^2.3.4
-  uuid: ^4.5.1
   flame: ^1.20.0
   flutter_tts: ^4.2.5
 
@@ -31,17 +30,19 @@ flutter:
 
   assets:
     - assets/images/
-    - assets/sounds/
     - assets/audio/
     - assets/tema/tumbuhan/trees/
     - assets/tema/tumbuhan/items/
     - assets/tema/tumbuhan/baskets/
     - assets/tema/tumbuhan/coloring/
-    - assets/tema/tumbuhan/reference/
-    - assets/tema/tumbuhan/ui/
-    - assets/tema/tumbuhan/backgrounds/
     - assets/tema/binatang/items/
+    - assets/tema/binatang/habitats/
+    - assets/tema/binatang/cages/
+    - assets/tema/binatang/coloring/
     - assets/tema/diriku/items/
+    - assets/tema/diriku/coloring/
+    - assets/tema/diriku/puzzle/
     - assets/tema/lingkungan/items/
-    - assets/game/ui/
+    - assets/tema/lingkungan/bags/
+    - assets/tema/lingkungan/coloring/
     - assets/game/berhitung/

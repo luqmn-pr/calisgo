@@ -8,6 +8,12 @@ final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
   throw UnimplementedError('sharedPreferencesProvider harus di-override');
 });
 
+/// Versi nullable untuk notifier/storage agar aman dipakai di unit/widget test
+/// tanpa wajib melakukan override [sharedPreferencesProvider].
+final optionalSharedPreferencesProvider = Provider<SharedPreferences?>((ref) {
+  return null;
+});
+
 // ── Audio Service Provider (singleton) ─────────────────────────
 final audioServiceProvider = Provider<AudioService>((ref) {
   final service = AudioService();
@@ -61,14 +67,17 @@ class AudioSettingsNotifier extends StateNotifier<AudioSettings> {
       sfxEnabled: _prefs.getBool('audio_sfx') ?? true,
       bgmEnabled: _prefs.getBool('audio_bgm') ?? true,
     );
-    _sync();
+    _sync(startBgmIfNeeded: false);
   }
 
-  void _sync() {
-    _audioService.setMuted(state.isMuted);
-    _audioService.setVolume(state.volume);
-    _audioService.setSfxEnabled(state.sfxEnabled);
-    _audioService.setBgmEnabled(state.bgmEnabled);
+  void _sync({bool startBgmIfNeeded = true}) {
+    _audioService.applySettings(
+      isMuted: state.isMuted,
+      volume: state.volume,
+      sfxEnabled: state.sfxEnabled,
+      bgmEnabled: state.bgmEnabled,
+      startBgmIfNeeded: startBgmIfNeeded,
+    );
   }
 
   void toggleMute() {

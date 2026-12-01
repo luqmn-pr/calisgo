@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/audio/audio_provider.dart';
-import '../../core/audio/audio_service.dart';
 import '../../core/audio/sound_generator.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_sizes.dart';
@@ -34,9 +33,9 @@ class SettingsDialog extends ConsumerWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       backgroundColor: AppColors.background,
       child: Container(
-        width: context.sw(340),
+        width: context.sw(380),
         padding: EdgeInsets.symmetric(
-          horizontal: context.sw(24),
+          horizontal: context.sw(22),
           vertical: context.sh(20),
         ),
         child: Column(
@@ -46,7 +45,11 @@ class SettingsDialog extends ConsumerWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text('⚙️', style: TextStyle(fontSize: context.fs(26))),
+                Icon(
+                  Icons.settings_rounded,
+                  color: AppColors.primary,
+                  size: context.fs(26),
+                ),
                 SizedBox(width: context.sw(8)),
                 Text(
                   'Pengaturan',
@@ -62,10 +65,14 @@ class SettingsDialog extends ConsumerWidget {
 
             // ── Volume Slider ──────────────────────────
             _SettingTile(
-              emoji: settings.isMuted ? '🔇' : '🔊',
+              icon: settings.isMuted
+                  ? Icons.volume_off_rounded
+                  : Icons.volume_up_rounded,
+              iconColor:
+                  settings.isMuted ? AppColors.incorrect : AppColors.primary,
               label: 'Volume',
               trailing: SizedBox(
-                width: context.sw(160),
+                width: context.sw(150),
                 child: Row(
                   children: [
                     Expanded(
@@ -74,7 +81,7 @@ class SettingsDialog extends ConsumerWidget {
                           activeTrackColor: AppColors.primary,
                           inactiveTrackColor: AppColors.primaryLight,
                           thumbColor: AppColors.primaryDark,
-                          overlayColor: AppColors.primary.withOpacity(0.2),
+                          overlayColor: AppColors.primary.withValues(alpha: 0.2),
                           trackHeight: 6,
                           thumbShape: const RoundSliderThumbShape(
                             enabledThumbRadius: 8,
@@ -114,13 +121,14 @@ class SettingsDialog extends ConsumerWidget {
 
             // ── SFX Toggle ─────────────────────────────
             _SettingTile(
-              emoji: '🎵',
+              icon: Icons.music_note_rounded,
+              iconColor: AppColors.berhitungColor,
               label: 'Efek Suara',
               trailing: Transform.scale(
                 scale: 0.85,
                 child: Switch(
                   value: settings.sfxEnabled,
-                  activeColor: AppColors.primary,
+                  activeThumbColor: AppColors.primary,
                   onChanged: (_) {
                     notifier.toggleSfx();
                     audioService.playSound(SoundType.tap);
@@ -132,13 +140,14 @@ class SettingsDialog extends ConsumerWidget {
 
             // ── BGM Toggle ─────────────────────────────
             _SettingTile(
-              emoji: '🎶',
+              icon: Icons.library_music_rounded,
+              iconColor: AppColors.kreatifColor,
               label: 'Musik Latar',
               trailing: Transform.scale(
                 scale: 0.85,
                 child: Switch(
                   value: settings.bgmEnabled,
-                  activeColor: AppColors.primary,
+                  activeThumbColor: AppColors.primary,
                   onChanged: (_) => notifier.toggleBgm(),
                 ),
               ),
@@ -169,7 +178,7 @@ class SettingsDialog extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(16),
                   ),
                   elevation: 4,
-                  shadowColor: AppColors.primary.withOpacity(0.5),
+                  shadowColor: AppColors.primary.withValues(alpha: 0.5),
                 ),
               ),
             ),
@@ -180,14 +189,16 @@ class SettingsDialog extends ConsumerWidget {
   }
 }
 
-/// Baris setting individual dengan emoji, label, dan trailing widget.
+/// Baris setting individual dengan ikon vektor, label, dan trailing widget.
 class _SettingTile extends StatelessWidget {
-  final String emoji;
+  final IconData icon;
+  final Color iconColor;
   final String label;
   final Widget trailing;
 
   const _SettingTile({
-    required this.emoji,
+    required this.icon,
+    required this.iconColor,
     required this.label,
     required this.trailing,
   });
@@ -204,7 +215,7 @@ class _SettingTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -212,17 +223,21 @@ class _SettingTile extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Text(emoji, style: TextStyle(fontSize: context.fs(20))),
+          Icon(icon, color: iconColor, size: context.fs(22)),
           SizedBox(width: context.sw(10)),
-          Text(
-            label,
-            style: GoogleFonts.nunito(
-              fontSize: context.fs(14),
-              fontWeight: FontWeight.w700,
-              color: AppColors.textDark,
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.nunito(
+                fontSize: context.fs(14),
+                fontWeight: FontWeight.w700,
+                color: AppColors.textDark,
+              ),
             ),
           ),
-          const Spacer(),
+          SizedBox(width: context.sw(8)),
           trailing,
         ],
       ),

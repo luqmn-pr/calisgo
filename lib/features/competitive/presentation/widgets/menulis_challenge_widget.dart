@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../menulis/domain/tracing_validator.dart';
 import '../../data/competitive_questions.dart';
 
 /// Soal Menulis kompetisi: gambar karakter bebas di layar.
@@ -69,7 +70,10 @@ class _MenulisChallengeWidgetState extends State<MenulisChallengeWidget> {
     if (!_isDrawing) return;
     setState(() => _isDrawing = false);
 
-    final allHit = _checkAllKeyPoints(_path, widget.challenge.keyPoints);
+    final allHit = TracingValidator.containsAllKeyPoints(
+      _path,
+      widget.challenge.keyPoints,
+    );
 
     setState(() => _result = allHit);
 
@@ -88,28 +92,9 @@ class _MenulisChallengeWidgetState extends State<MenulisChallengeWidget> {
     }
   }
 
-  /// Normalisasi posisi ke [0,1]
+  /// Normalisasi posisi ke [0,1] relatif letter box 1:1
   Offset _norm(Offset pos, Size size) {
-    final dx = (pos.dx / size.width).clamp(0.0, 1.0);
-    final dy = (pos.dy / size.height).clamp(0.0, 1.0);
-    return Offset(dx, dy);
-  }
-
-  /// Cek apakah path melewati semua key-points (radius 15% lebar)
-  bool _checkAllKeyPoints(List<Offset> path, List<Offset> kps) {
-    if (path.length < 3) return false;
-    const radius = 0.15;
-    for (final kp in kps) {
-      bool hit = false;
-      for (final pt in path) {
-        if ((pt - kp).distance < radius) {
-          hit = true;
-          break;
-        }
-      }
-      if (!hit) return false;
-    }
-    return true;
+    return TracingValidator.unmapToLetterBox(pos, size);
   }
 
   @override
@@ -207,32 +192,34 @@ class _MenulisPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
+    final box = TracingValidator.computeLetterBox(size);
 
     // ── 1. Karakter latar (sangat transparan) ─────────────
     final tp = TextPainter(
       text: TextSpan(
         text: character,
         style: TextStyle(
-          fontSize: h * 0.75,
+          fontSize: box.height * 0.82,
           color: teamColor.withValues(alpha: 0.06),
           fontWeight: FontWeight.w900,
         ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    tp.paint(canvas, Offset((w - tp.width) / 2, (h - tp.height) / 2));
+    tp.paint(
+      canvas,
+      Offset(box.center.dx - tp.width / 2, box.center.dy - tp.height / 2),
+    );
 
     // ── 2. Garis putus-putus antar key-points (panduan) ──
     final dashPaint = Paint()
       ..color = teamColor.withValues(alpha: 0.3)
-      ..strokeWidth = 1.5
+      ..strokeWidth = 2.0
       ..style = PaintingStyle.stroke;
 
     for (int i = 0; i < keyPoints.length - 1; i++) {
-      final from = Offset(keyPoints[i].dx * w, keyPoints[i].dy * h);
-      final to = Offset(keyPoints[i + 1].dx * w, keyPoints[i + 1].dy * h);
+      final from = TracingValidator.mapFromLetterBox(keyPoints[i], size);
+      final to = TracingValidator.mapFromLetterBox(keyPoints[i + 1], size);
       _drawDashed(canvas, from, to, dashPaint);
     }
 
@@ -244,23 +231,24 @@ class _MenulisPainter extends CustomPainter {
 
       final drawPaint = Paint()
         ..color = pathColor.withValues(alpha: result == null ? 0.85 : 1.0)
-        ..strokeWidth = w * 0.035
+        ..strokeWidth = (box.width * 0.05).clamp(8.0, 16.0)
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round;
 
-      final flutterPath = Path()
-        ..moveTo(path.first.dx * w, path.first.dy * h);
-      for (int i = 1; i < path.length; i++) {
-        flutterPath.lineTo(path[i].dx * w, path[i].dy * h);
+      final mapped =
+          path.map((p) => TracingValidator.mapFromLetterBox(p, size)).toList();
+      final flutterPath = Path()..moveTo(mapped.first.dx, mapped.first.dy);
+      for (int i = 1; i < mapped.length; i++) {
+        flutterPath.lineTo(mapped[i].dx, mapped[i].dy);
       }
       canvas.drawPath(flutterPath, drawPaint);
     }
 
     // ── 4. Key-point circles ──────────────────────────────
     for (int i = 0; i < keyPoints.length; i++) {
-      final pos = Offset(keyPoints[i].dx * w, keyPoints[i].dy * h);
-      final r = w * 0.065;
+      final pos = TracingValidator.mapFromLetterBox(keyPoints[i], size);
+      final r = (box.width * 0.065).clamp(11.0, 20.0);
 
       // Cek apakah titik ini sudah dilewati path
       final hit = result == true || _isHit(keyPoints[i]);

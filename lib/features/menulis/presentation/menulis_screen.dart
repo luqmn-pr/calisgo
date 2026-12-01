@@ -7,6 +7,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/audio/audio_provider.dart';
 import '../../../core/audio/sound_generator.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_sizes.dart';
+import '../../../shared/widgets/score_badge.dart';
 import '../domain/menulis_provider.dart';
 import 'widgets/tracing_canvas.dart';
 
@@ -15,6 +17,16 @@ class MenulisScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen<MenulisState>(menulisProvider, (prev, next) {
+      if (prev?.phase != next.phase) {
+        if (next.phase == TracingPhase.complete) {
+          ref.read(audioServiceProvider).playSound(SoundType.correct);
+        } else if (next.phase == TracingPhase.error) {
+          ref.read(audioServiceProvider).playSound(SoundType.incorrect);
+        }
+      }
+    });
+
     final state = ref.watch(menulisProvider);
 
     return Scaffold(
@@ -33,40 +45,59 @@ class MenulisScreen extends ConsumerWidget {
                 children: [
                   // ─── Top Bar ──────────────────────────────────────────────
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: context.sw(20),
+                      vertical: context.sh(14),
+                    ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         // Back button
                         GestureDetector(
-                          onTap: () => context.pop(),
+                          onTap: () {
+                            ref
+                                .read(audioServiceProvider)
+                                .playSound(SoundType.tap);
+                            context.pop();
+                          },
                           child: Container(
-                            padding: const EdgeInsets.all(12),
+                            padding: EdgeInsets.all(context.sw(10)),
                             decoration: BoxDecoration(
                               color: AppColors.menulisColor,
                               shape: BoxShape.circle,
                               boxShadow: [
                                 BoxShadow(
-                                  color: AppColors.menulisColor.withOpacity(0.3),
+                                  color: AppColors.menulisColor
+                                      .withValues(alpha: 0.3),
                                   blurRadius: 8,
                                   offset: const Offset(0, 4),
                                 ),
                               ],
                             ),
-                            child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 28),
+                            child: Icon(
+                              Icons.arrow_back_rounded,
+                              color: Colors.white,
+                              size: context.fs(24),
+                            ),
                           ),
                         ),
-                        
+
                         // Title
                         Row(
                           children: [
-                            Image.asset('assets/images/module_menulis.png', width: 38, height: 38, fit: BoxFit.contain),
-                            const SizedBox(width: 8),
+                            Image.asset(
+                              'assets/images/module_menulis.png',
+                              width: context.sw(38),
+                              height: context.sw(38),
+                              cacheWidth: 120,
+                              fit: BoxFit.contain,
+                            ),
+                            SizedBox(width: context.sw(8)),
                             Text(
                               'Menulis',
-                              style: GoogleFonts.nunito(
-                                fontSize: 32,
-                                fontWeight: FontWeight.w900,
+                              style: GoogleFonts.fredoka(
+                                fontSize: context.fs(28),
+                                fontWeight: FontWeight.w700,
                                 color: AppColors.menulisColor,
                               ),
                             ),
@@ -74,34 +105,10 @@ class MenulisScreen extends ConsumerWidget {
                         ),
 
                         // Score
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(20),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.05),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Text('⭐', style: TextStyle(fontSize: 24)),
-                              const SizedBox(width: 8),
-                              Text(
-                                '${state.score}',
-                                style: GoogleFonts.nunito(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w900,
-                                  color: AppColors.menulisColor,
-                                ),
-                              ),
-                            ],
-                          ),
+                        ScoreBadge(
+                          score: state.score,
+                          color: AppColors.menulisColor,
+                          fontSize: context.fs(20),
                         ),
                       ],
                     ),
@@ -118,7 +125,12 @@ class MenulisScreen extends ConsumerWidget {
                         Expanded(
                           flex: 5,
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                            padding: EdgeInsets.fromLTRB(
+                              context.sw(20),
+                              0,
+                              context.sw(20),
+                              context.sh(18),
+                            ),
                             child: Column(
                               children: [
                                 // Canvas
@@ -129,19 +141,21 @@ class MenulisScreen extends ConsumerWidget {
                                       color: Colors.white,
                                       boxShadow: [
                                         BoxShadow(
-                                          color: Colors.black.withOpacity(0.08),
+                                          color: Colors.black
+                                              .withValues(alpha: 0.08),
                                           blurRadius: 24,
                                           offset: const Offset(0, 12),
                                         ),
                                       ],
                                     ),
                                     child: const ClipRRect(
-                                      borderRadius: BorderRadius.all(Radius.circular(24)),
+                                      borderRadius:
+                                          BorderRadius.all(Radius.circular(24)),
                                       child: TracingCanvas(),
                                     ),
                                   ),
                                 ),
-                                const SizedBox(height: 20),
+                                SizedBox(height: context.sh(14)),
                                 // Stroke Progress
                                 _StrokeProgress(state: state),
                               ],
@@ -158,8 +172,9 @@ class MenulisScreen extends ConsumerWidget {
               ),
 
               // ─── Feedback Overlay ───────────────────────────────────────
-              if (state.phase == TracingPhase.complete || state.phase == TracingPhase.error)
-                _FeedbackOverlay(state: state),
+              if (state.phase == TracingPhase.complete ||
+                  state.phase == TracingPhase.error)
+                _FeedbackOverlay(state: state, ref: ref),
             ],
           ),
         ),
@@ -177,14 +192,14 @@ class _SidebarCategory extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 100,
-      margin: const EdgeInsets.only(left: 20, bottom: 20),
+      width: context.sw(96),
+      margin: EdgeInsets.only(left: context.sw(20), bottom: context.sh(18)),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 16,
             offset: const Offset(0, 8),
           ),
@@ -199,40 +214,48 @@ class _SidebarCategory extends StatelessWidget {
             text: '1',
             color: AppColors.primary,
             onTap: () {
-              ref.read(menulisProvider.notifier).setCategory(MenulisCategory.angka);
+              ref
+                  .read(menulisProvider.notifier)
+                  .setCategory(MenulisCategory.angka);
             },
           ),
-          
+
           // Kategori Huruf
           _CategoryItem(
             isActive: state.category == MenulisCategory.huruf,
             text: 'A',
             color: AppColors.menulisColor,
             onTap: () {
-              ref.read(menulisProvider.notifier).setCategory(MenulisCategory.huruf);
+              ref
+                  .read(menulisProvider.notifier)
+                  .setCategory(MenulisCategory.huruf);
             },
           ),
-          
+
           const Divider(thickness: 2, indent: 20, endIndent: 20),
 
           // Ulangi Button
           GestureDetector(
             onTap: () => ref.read(menulisProvider.notifier).reset(),
             child: Container(
-              width: 60,
-              height: 60,
+              width: context.sw(58),
+              height: context.sw(58),
               decoration: BoxDecoration(
                 color: Colors.amber.shade400,
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.amber.withOpacity(0.4),
+                    color: Colors.amber.withValues(alpha: 0.4),
                     blurRadius: 12,
                     offset: const Offset(0, 6),
                   ),
                 ],
               ),
-              child: const Icon(Icons.refresh_rounded, color: Colors.white, size: 36),
+              child: Icon(
+                Icons.refresh_rounded,
+                color: Colors.white,
+                size: context.fs(32),
+              ),
             ),
           ),
         ],
@@ -260,26 +283,26 @@ class _CategoryItem extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
-        width: 70,
-        height: 70,
+        width: context.sw(66),
+        height: context.sw(66),
         decoration: BoxDecoration(
-          color: isActive ? color : color.withOpacity(0.1),
+          color: isActive ? color : color.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(20),
           boxShadow: isActive
               ? [
                   BoxShadow(
-                    color: color.withOpacity(0.4),
+                    color: color.withValues(alpha: 0.4),
                     blurRadius: 12,
                     offset: const Offset(0, 6),
-                  )
+                  ),
                 ]
-              : [],
+              : const [],
         ),
         child: Center(
           child: Text(
             text,
             style: GoogleFonts.nunito(
-              fontSize: 36,
+              fontSize: context.fs(32),
               fontWeight: FontWeight.w900,
               color: isActive ? Colors.white : color,
             ),
@@ -289,7 +312,6 @@ class _CategoryItem extends StatelessWidget {
     );
   }
 }
-
 
 // ─── Stroke Progress ─────────────────────────────────────────
 class _StrokeProgress extends StatelessWidget {
@@ -305,8 +327,8 @@ class _StrokeProgress extends StatelessWidget {
         Text(
           'Stroke: ',
           style: GoogleFonts.nunito(
-            color: AppColors.textMedium, 
-            fontSize: 16,
+            color: AppColors.textMedium,
+            fontSize: context.fs(15),
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -314,9 +336,9 @@ class _StrokeProgress extends StatelessWidget {
           totalStrokes,
           (i) => AnimatedContainer(
             duration: const Duration(milliseconds: 300),
-            margin: const EdgeInsets.symmetric(horizontal: 4),
-            width: 36,
-            height: 10,
+            margin: EdgeInsets.symmetric(horizontal: context.sw(4)),
+            width: context.sw(36),
+            height: context.sh(9),
             decoration: BoxDecoration(
               color: i < state.completedStrokes.length
                   ? AppColors.correct
@@ -341,14 +363,14 @@ class _LetterSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 80,
-      margin: const EdgeInsets.only(right: 20, bottom: 20),
+      width: context.sw(80),
+      margin: EdgeInsets.only(right: context.sw(20), bottom: context.sh(18)),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 16,
             offset: const Offset(0, 8),
           ),
@@ -357,7 +379,7 @@ class _LetterSelector extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
         child: ListView.builder(
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          padding: EdgeInsets.symmetric(vertical: context.sh(10)),
           itemCount: state.items.length,
           itemBuilder: (context, i) {
             final isActive = i == state.currentLetterIndex;
@@ -365,35 +387,27 @@ class _LetterSelector extends StatelessWidget {
             return GestureDetector(
               onTap: () {
                 if (!isActive) {
-                  final notifier = ref.read(menulisProvider.notifier);
-                  for (int j = 0; j < (i - state.currentLetterIndex).abs(); j++) {
-                    if (i > state.currentLetterIndex) {
-                      notifier.nextLetter();
-                    } else {
-                      notifier.prevLetter();
-                    }
-                  }
+                  ref.read(menulisProvider.notifier).selectLetter(i);
                 }
               },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
-                margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                margin: EdgeInsets.symmetric(
+                  vertical: context.sh(3),
+                  horizontal: context.sw(8),
+                ),
+                padding: EdgeInsets.symmetric(vertical: context.sh(10)),
                 decoration: BoxDecoration(
-                  color: isActive
-                      ? AppColors.menulisColor
-                      : Colors.transparent,
+                  color: isActive ? AppColors.menulisColor : Colors.transparent,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Center(
                   child: Text(
                     item.displayLabel,
                     style: GoogleFonts.nunito(
-                      fontSize: 22,
+                      fontSize: context.fs(20),
                       fontWeight: FontWeight.w900,
-                      color: isActive
-                          ? Colors.white
-                          : AppColors.textMedium,
+                      color: isActive ? Colors.white : AppColors.textMedium,
                     ),
                   ),
                 ),
@@ -409,73 +423,61 @@ class _LetterSelector extends StatelessWidget {
 // ─── Feedback Overlay ───────────────────────────────────────
 class _FeedbackOverlay extends StatelessWidget {
   final MenulisState state;
-  const _FeedbackOverlay({required this.state});
+  final WidgetRef ref;
+  const _FeedbackOverlay({required this.state, required this.ref});
 
   @override
   Widget build(BuildContext context) {
     final isCorrect = state.phase == TracingPhase.complete;
-    
-    return Positioned.fill(
-      child: Builder(
-        builder: (context) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            final audio = ProviderScope.containerOf(context).read(audioServiceProvider);
-            if (isCorrect) {
-              audio.playSound(SoundType.correct);
-            } else {
-              audio.playSound(SoundType.incorrect);
-            }
-          });
 
-          return GestureDetector(
-            onTap: () {
-              if (!isCorrect) {
-                ProviderScope.containerOf(context).read(menulisProvider.notifier).clearStroke();
-              }
-            },
-            child: Container(
-              color: Colors.black.withOpacity(0.3),
-              alignment: Alignment.center,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  (isCorrect
+    return Positioned.fill(
+      child: GestureDetector(
+        onTap: () {
+          if (!isCorrect) {
+            ref.read(menulisProvider.notifier).clearStroke();
+          }
+        },
+        child: Container(
+          color: Colors.black.withValues(alpha: 0.3),
+          alignment: Alignment.center,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              (isCorrect
                       ? Icon(
                           Icons.check_circle_rounded,
                           color: AppColors.correct,
-                          size: 120,
+                          size: context.fs(110),
                         )
-                      : const Icon(
+                      : Icon(
                           Icons.cancel_rounded,
-                          color: Colors.red,
-                          size: 120,
+                          color: AppColors.incorrect,
+                          size: context.fs(110),
                         ))
-                    .animate()
-                    .scale(curve: Curves.elasticOut)
-                    .then(delay: !isCorrect ? 0.ms : null)
-                    .shake(hz: !isCorrect ? 4 : 0),
-                const SizedBox(height: 16),
-                Text(
-                  isCorrect ? 'Hebat!' : 'Salah',
-                  style: GoogleFonts.nunito(
-                    fontSize: 48,
-                    color: isCorrect ? AppColors.correct : Colors.red,
-                    fontWeight: FontWeight.w900,
-                    shadows: [
-                      Shadow(
-                        color: Colors.white.withOpacity(0.8),
-                        blurRadius: 12,
-                      ),
-                    ],
-                  ),
+                  .animate()
+                  .scale(curve: Curves.elasticOut)
+                  .then(delay: !isCorrect ? 0.ms : null)
+                  .shake(hz: !isCorrect ? 4 : 0),
+              SizedBox(height: context.sh(14)),
+              Text(
+                isCorrect ? 'Hebat!' : 'Salah',
+                style: GoogleFonts.nunito(
+                  fontSize: context.fs(42),
+                  color: isCorrect ? AppColors.correct : AppColors.incorrect,
+                  fontWeight: FontWeight.w900,
+                  shadows: [
+                    Shadow(
+                      color: Colors.white.withValues(alpha: 0.8),
+                      blurRadius: 12,
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ).animate().fadeIn(duration: const Duration(milliseconds: 200));
-        },
-      ),
+        ),
+      ).animate().fadeIn(duration: const Duration(milliseconds: 200)),
     );
   }
 }

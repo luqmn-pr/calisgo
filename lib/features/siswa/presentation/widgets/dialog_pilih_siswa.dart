@@ -10,6 +10,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/app_sizes.dart';
 import '../../data/siswa_model.dart';
 import '../../domain/siswa_provider.dart';
+import 'siswa_form_dialog.dart';
 
 /// Pop-up modal untuk memilih siswa mana yang sedang maju ke smartboard
 class DialogPilihSiswa extends ConsumerWidget {
@@ -72,7 +73,7 @@ class DialogPilihSiswa extends ConsumerWidget {
                       color: Color(0xFFFFB300),
                       shape: BoxShape.circle,
                     ),
-                    child: const Text('🌟', style: TextStyle(fontSize: 20)),
+                    child: const Icon(Icons.star_rounded, size: 24, color: Colors.white),
                   ),
                   SizedBox(width: context.sw(12)),
                   Expanded(
@@ -80,7 +81,7 @@ class DialogPilihSiswa extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Siapa yang Mau Bermain? ✨',
+                          'Siapa yang Mau Bermain?',
                           style: GoogleFonts.nunito(
                             fontSize: context.fs(18),
                             fontWeight: FontWeight.w900,
@@ -117,7 +118,7 @@ class DialogPilihSiswa extends ConsumerWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(activeSiswa.avatar, style: const TextStyle(fontSize: 14)),
+                          const Icon(Icons.face_rounded, size: 16, color: Color(0xFFE65100)),
                           SizedBox(width: context.sw(4)),
                           Text(
                             activeSiswa.nama,
@@ -149,43 +150,123 @@ class DialogPilihSiswa extends ConsumerWidget {
               ),
             ),
 
-            // ─── Grid 10 Siswa (2 baris x 5 kolom) ───────────────
+            // ─── Grid Siswa / Empty State ────────────────────────
             Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: context.sw(16),
                 vertical: context.sh(12),
               ),
-              child: SizedBox(
-                height: context.sh(240),
-                child: GridView.builder(
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 5,
-                    crossAxisSpacing: context.sw(10),
-                    mainAxisSpacing: context.sh(10),
-                    childAspectRatio: 1.15,
-                  ),
-                  itemCount: daftar.length,
-                  itemBuilder: (context, index) {
-                    final siswa = daftar[index];
-                    final isSelected = siswa.id == siswaState.activeSiswaId;
-
-                    return _SiswaItemCard(
-                      siswa: siswa,
-                      isSelected: isSelected,
-                      onTap: () async {
-                        ref.read(audioServiceProvider).playSound(SoundType.pop);
-                        await ref.read(siswaProvider.notifier).pilihSiswa(siswa.id);
-                        if (context.mounted) {
-                          Navigator.of(context).pop(siswa);
-                        }
-                      },
-                    )
-                        .animate(delay: Duration(milliseconds: 30 * index))
-                        .fadeIn()
-                        .scale(begin: const Offset(0.88, 0.88));
-                  },
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: context.sh(160),
+                  maxHeight: context.sh(240),
                 ),
+                child: daftar.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.group_add_rounded,
+                              size: context.fs(38),
+                              color: const Color(0xFFFFB300),
+                            ),
+                            SizedBox(height: context.sh(6)),
+                            Text(
+                              'Belum ada data murid terdaftar',
+                              style: GoogleFonts.nunito(
+                                fontSize: context.fs(14),
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.textDark,
+                              ),
+                            ),
+                            SizedBox(height: context.sh(2)),
+                            Text(
+                              'Tambahkan murid terlebih dahulu atau lanjutkan dengan Mode Guru.',
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.nunito(
+                                fontSize: context.fs(11),
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textMedium,
+                              ),
+                            ),
+                            SizedBox(height: context.sh(10)),
+                            ElevatedButton.icon(
+                              onPressed: () {
+                                ref
+                                    .read(audioServiceProvider)
+                                    .playSound(SoundType.tap);
+                                SiswaFormDialog.showCreate(
+                                  context,
+                                  onSubmit: (result) async {
+                                    final created = await ref
+                                        .read(siswaProvider.notifier)
+                                        .tambahSiswa(
+                                          nama: result.nama,
+                                          avatar: result.avatar,
+                                          colorValue: result.colorValue,
+                                        );
+                                    if (created != null) {
+                                      await ref
+                                          .read(siswaProvider.notifier)
+                                          .pilihSiswa(created.id);
+                                    }
+                                  },
+                                );
+                              },
+                              icon: const Icon(Icons.person_add_rounded, size: 18),
+                              label: Text(
+                                'Tambah Murid Baru',
+                                style: GoogleFonts.nunito(
+                                  fontSize: context.fs(12),
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF0288D1),
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : GridView.builder(
+                        shrinkWrap: true,
+                        physics: const BouncingScrollPhysics(),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 5,
+                          crossAxisSpacing: context.sw(10),
+                          mainAxisSpacing: context.sh(10),
+                          childAspectRatio: 1.15,
+                        ),
+                        itemCount: daftar.length,
+                        itemBuilder: (context, index) {
+                          final siswa = daftar[index];
+                          final isSelected = siswa.id == siswaState.activeSiswaId;
+
+                          return _SiswaItemCard(
+                            siswa: siswa,
+                            isSelected: isSelected,
+                            onTap: () async {
+                              ref
+                                  .read(audioServiceProvider)
+                                  .playSound(SoundType.pop);
+                              await ref
+                                  .read(siswaProvider.notifier)
+                                  .pilihSiswa(siswa.id);
+                              if (context.mounted) {
+                                Navigator.of(context).pop(siswa);
+                              }
+                            },
+                          )
+                              .animate(delay: Duration(milliseconds: 30 * index))
+                              .fadeIn()
+                              .scale(begin: const Offset(0.88, 0.88));
+                        },
+                      ),
               ),
             ),
 
@@ -197,7 +278,11 @@ class DialogPilihSiswa extends ConsumerWidget {
                 horizontal: context.sw(16),
                 vertical: context.sh(8),
               ),
-              child: Row(
+              child: Wrap(
+                spacing: context.sw(8),
+                runSpacing: context.sh(6),
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   // Tombol Mode Guru / Latihan Bebas
                   OutlinedButton.icon(
@@ -208,7 +293,7 @@ class DialogPilihSiswa extends ConsumerWidget {
                         Navigator.of(context).pop(null);
                       }
                     },
-                    icon: const Text('👩', style: TextStyle(fontSize: 16)),
+                    icon: const Icon(Icons.school_rounded, size: 16, color: Color(0xFF5D4037)),
                     label: Text(
                       'Mode Guru (Tanpa Bintang)',
                       style: GoogleFonts.nunito(
@@ -231,13 +316,58 @@ class DialogPilihSiswa extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(16),
                       ),
                       padding: EdgeInsets.symmetric(
-                        horizontal: context.sw(14),
+                        horizontal: context.sw(12),
                         vertical: context.sh(8),
                       ),
                     ),
                   ),
 
-                  const Spacer(),
+                  if (daftar.isNotEmpty)
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        ref.read(audioServiceProvider).playSound(SoundType.tap);
+                        SiswaFormDialog.showCreate(
+                          context,
+                          onSubmit: (result) async {
+                            final created = await ref
+                                .read(siswaProvider.notifier)
+                                .tambahSiswa(
+                                  nama: result.nama,
+                                  avatar: result.avatar,
+                                  colorValue: result.colorValue,
+                                );
+                            if (created != null) {
+                              await ref
+                                  .read(siswaProvider.notifier)
+                                  .pilihSiswa(created.id);
+                            }
+                          },
+                        );
+                      },
+                      icon: const Icon(
+                        Icons.person_add_rounded,
+                        size: 16,
+                        color: Color(0xFF0288D1),
+                      ),
+                      label: Text(
+                        'Tambah Murid',
+                        style: GoogleFonts.nunito(
+                          fontSize: context.fs(11),
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFF0288D1),
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Color(0xFF0288D1)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: context.sw(12),
+                          vertical: context.sh(8),
+                        ),
+                      ),
+                    ),
 
                   // Tombol Buka Rapor / Buku Prestasi Siswa
                   ElevatedButton.icon(
@@ -247,7 +377,7 @@ class DialogPilihSiswa extends ConsumerWidget {
                     },
                     icon: const Icon(Icons.menu_book_rounded, size: 18),
                     label: Text(
-                      'Buku Prestasi Siswa 📋',
+                      'Buku Prestasi Siswa',
                       style: GoogleFonts.nunito(
                         fontSize: context.fs(12),
                         fontWeight: FontWeight.w900,
@@ -260,7 +390,7 @@ class DialogPilihSiswa extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(16),
                       ),
                       padding: EdgeInsets.symmetric(
-                        horizontal: context.sw(16),
+                        horizontal: context.sw(14),
                         vertical: context.sh(9),
                       ),
                     ),

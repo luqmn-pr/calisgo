@@ -68,6 +68,8 @@ class TumbuhanModel {
   // Asset PNG paths (opsional — jika null, fallback ke emoji)
   final String? itemAssetPath; // misal: 'assets/tema/tumbuhan/items/item_mangga.png'
   final String? treeAssetPath; // misal: 'assets/tema/tumbuhan/trees/pohon.png'
+  final String? treeBareAssetPath; // pohon kosong tanpa buah untuk game petik buah
+  final String? coloringAssetPath; // misal: 'assets/tema/tumbuhan/coloring/color_pohon_mangga.png'
 
   const TumbuhanModel({
     required this.id,
@@ -88,6 +90,8 @@ class TumbuhanModel {
     required this.targetKeranjang2,
     this.itemAssetPath,
     this.treeAssetPath,
+    this.treeBareAssetPath,
+    this.coloringAssetPath,
   });
 
   /// Mengembalikan daftar suku kata efektif (fallback otomatis jika sukuKata kosong)

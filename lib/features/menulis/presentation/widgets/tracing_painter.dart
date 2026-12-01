@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../domain/menulis_provider.dart';
+import '../../domain/tracing_validator.dart';
 import '../../../../core/theme/app_theme.dart';
 
 /// CustomPainter untuk tracing canvas
@@ -21,18 +22,25 @@ class TracingPainter extends CustomPainter {
 
   // ─── 1. Karakter Latar (Transparan) ─────────────────────────
   void _drawBackgroundCharacter(Canvas canvas, Size size) {
+    final box = TracingValidator.computeLetterBox(size);
     final tp = TextPainter(
       text: TextSpan(
         text: state.currentLetter.character,
         style: TextStyle(
-          fontSize: size.height * 0.75,
+          fontSize: box.height * 0.82,
           color: AppColors.menulisColor.withValues(alpha: 0.06),
           fontWeight: FontWeight.w900,
         ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    tp.paint(canvas, Offset((size.width - tp.width) / 2, (size.height - tp.height) / 2));
+    tp.paint(
+      canvas,
+      Offset(
+        box.center.dx - tp.width / 2,
+        box.center.dy - tp.height / 2,
+      ),
+    );
   }
 
   // ─── 2. Ghost paths (Garis putus-putus panduan) ─────────────
@@ -52,12 +60,8 @@ class TracingPainter extends CustomPainter {
         ..strokeJoin = StrokeJoin.round
         ..style = PaintingStyle.stroke;
 
-      final path = Path();
       final points = stroke.map((o) => _scale(o, size)).toList();
-      path.moveTo(points.first.dx, points.first.dy);
-      for (int i = 1; i < points.length; i++) {
-        path.lineTo(points[i].dx, points[i].dy);
-      }
+      final path = TracingValidator.buildSmoothPath(points);
 
       _drawDashedPath(canvas, path, paint);
     }
@@ -94,52 +98,42 @@ class TracingPainter extends CustomPainter {
     final checkpoints = letter.checkpoints[state.currentStrokeIndex];
     if (checkpoints.isEmpty) return;
 
+    final box = TracingValidator.computeLetterBox(size);
+    final r = (box.width * 0.052).clamp(11.0, 18.0);
+    final hitRadius = box.width * TracingValidator.defaultProximityThreshold;
+
+    final scaledPath = state.currentPath.map((pt) => _scale(pt, size)).toList();
+    final isHitList = List<bool>.generate(checkpoints.length, (j) {
+      if (state.phase == TracingPhase.complete) return true;
+      final kp = _scale(checkpoints[j], size);
+      return scaledPath.any((pt) => (pt - kp).distance < hitRadius);
+    });
+
+    int nextTargetIndex = checkpoints.length;
+    for (int j = 0; j < checkpoints.length; j++) {
+      if (!isHitList[j]) {
+        nextTargetIndex = j;
+        break;
+      }
+    }
+
     for (int i = 0; i < checkpoints.length; i++) {
       final pos = _scale(checkpoints[i], size);
-      final r = size.width * 0.05; // radius relatif terhadap kanvas
-      
-      // Determine if this checkpoint has been passed by the user
-      // For simplicity in UI, we just check distance from drawn path to this checkpoint
-      bool isHit = false;
-      const hitRadius = 30.0;
-      for (final pt in state.currentPath) {
-        final scaledPt = _scale(pt, size);
-        if ((scaledPt - pos).distance < hitRadius) {
-          isHit = true;
+      final isHit = isHitList[i];
+
+      // Sembunyikan checkpoint lanjutan yang menumpuk tepat di atas checkpoint
+      // lebih awal yang belum dilewati (loop tertutup 0/O/Q/9 maupun persilangan 8)
+      // agar titik aktif pertama (1, dst.) tidak tertutup angka lain.
+      bool overlapsEarlierUnhit = false;
+      for (int j = 0; j <= i - 2; j++) {
+        final earlierBlocked = j >= nextTargetIndex || (j == 0 && nextTargetIndex < 2);
+        if (earlierBlocked && (checkpoints[i] - checkpoints[j]).distance < 0.06) {
+          overlapsEarlierUnhit = true;
           break;
         }
       }
-
-      // If tracing is complete or stroke is complete, mark all hit
-      if (state.phase == TracingPhase.complete) isHit = true;
-
-      // Find next target index
-      int nextTargetIndex = 0;
-      for (int j = 0; j < checkpoints.length; j++) {
-        bool hitJ = false;
-        final kp = _scale(checkpoints[j], size);
-        for (final pt in state.currentPath) {
-          if ((_scale(pt, size) - kp).distance < hitRadius) {
-            hitJ = true;
-            break;
-          }
-        }
-        if (!hitJ) {
-          nextTargetIndex = j;
-          break;
-        }
-        if (j == checkpoints.length - 1) nextTargetIndex = checkpoints.length;
-      }
-
-      // Sembunyikan titik akhir pada huruf O atau angka 0 (loop tertutup)
-      // jika jaraknya berdekatan dengan titik awal dan user belum mencapai titik ke-3 (index 2).
-      if (i == checkpoints.length - 1 && i >= 2) {
-        final dist = (checkpoints.last - checkpoints.first).distance;
-        if (dist < 0.15) { // 15% dari kanvas (cukup dekat)
-          if (nextTargetIndex < 2) {
-            continue; // Jangan gambar titik ini dulu
-          }
-        }
+      if (overlapsEarlierUnhit) {
+        continue;
       }
 
       // Shadow
@@ -254,7 +248,7 @@ class TracingPainter extends CustomPainter {
   }
 
   Offset _scale(Offset normalized, Size size) {
-    return Offset(normalized.dx * size.width, normalized.dy * size.height);
+    return TracingValidator.mapFromLetterBox(normalized, size);
   }
 
   @override

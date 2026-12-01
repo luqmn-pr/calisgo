@@ -1,7 +1,7 @@
-import 'dart:math';
 import 'dart:ui';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/menulis_data.dart';
+import 'tracing_validator.dart';
 
 // ─── Enum ─────────────────────────────────────────────────────
 enum TracingPhase { idle, tracing, complete, error }
@@ -65,8 +65,9 @@ class MenulisState {
 
 // ─── Notifier ─────────────────────────────────────────────────
 class MenulisNotifier extends StateNotifier<MenulisState> {
-  static const double kProximityThreshold = 0.12; // 12% of canvas size (lebih toleran)
-  static const double kMinAccuracy = 0.50; // Minimum 50% match for children
+  static const double kProximityThreshold =
+      TracingValidator.defaultProximityThreshold;
+  static const double kMinAccuracy = TracingValidator.defaultMinAccuracy;
 
   MenulisNotifier()
       : super(MenulisState(category: MenulisCategory.angka, items: MenulisData.angka));
@@ -102,7 +103,12 @@ class MenulisNotifier extends StateNotifier<MenulisState> {
     final targetCheckpoints =
         state.currentLetter.checkpoints[state.currentStrokeIndex];
     
-    final accuracy = _computeAccuracy(state.currentPath, targetCheckpoints, targetStroke);
+    final accuracy = TracingValidator.computeAccuracy(
+      state.currentPath,
+      targetCheckpoints,
+      targetStroke,
+      proximityThreshold: kProximityThreshold,
+    );
 
     if (accuracy >= kMinAccuracy) {
       final completed = [...state.completedStrokes, state.currentPath];
@@ -159,6 +165,17 @@ class MenulisNotifier extends StateNotifier<MenulisState> {
     );
   }
 
+  void selectLetter(int index) {
+    if (index < 0 || index >= state.items.length) return;
+    if (index == state.currentLetterIndex) return;
+    state = MenulisState(
+      category: state.category,
+      items: state.items,
+      currentLetterIndex: index,
+      score: state.score,
+    );
+  }
+
   void nextLetter() {
     final next = (state.currentLetterIndex + 1) % state.items.length;
     state = MenulisState(
@@ -185,93 +202,13 @@ class MenulisNotifier extends StateNotifier<MenulisState> {
     state = MenulisState(category: state.category, items: state.items, score: state.score);
   }
 
-  // ─── Algoritma Akurasi ──────────────────────────────────
-  // Menghitung proximity match antara user path dan target path
-  double _computeAccuracy(
-      List<Offset> userPath, List<Offset> targetCheckpoints, List<Offset> fullTargetStroke) {
-    if (userPath.isEmpty || targetCheckpoints.isEmpty) return 0.0;
-
-    int userIndex = 0;
-
-    // 1. Cek Checkpoints (Wajib mengenai SEMUA titik utama secara berurutan)
-    // Ini akan menggagalkan coretan yang berhenti di tengah jalan (seperti gambar 1, 2, 4)
-    for (final targetPt in targetCheckpoints) {
-      bool matched = false;
-      for (int i = userIndex; i < userPath.length; i++) {
-        final d = _distance(targetPt, userPath[i]);
-        if (d <= kProximityThreshold) {
-          matched = true;
-          userIndex = i; // Simpan index agar berurutan
-          break;
-        }
-      }
-      if (!matched) return 0.0; // Jika ada 1 titik saja yang terlewat, langsung gagal
-    }
-
-    // 2. Anti-Hook / Anti-Trailing Scribble (Wajib berhenti di dekat titik akhir)
-    // Ini akan menggagalkan coretan tambahan di akhir (seperti gambar 3)
-    final lastTargetPt = fullTargetStroke.last;
-    final lastUserPt = userPath.last;
-    if (_distance(lastUserPt, lastTargetPt) > kProximityThreshold * 1.5) {
-      return 0.0; // Titik akhir coretan terlalu jauh dari ujung huruf asli
-    }
-
-    // 3. Anti-Wandering (Jarak titik pengguna ke SEGMENT GARIS target tidak boleh jauh)
-    for (final userPt in userPath) {
-      double minD = double.infinity;
-      // Hitung jarak terdekat dari userPt ke semua segmen garis di fullTargetStroke
-      for (int i = 0; i < fullTargetStroke.length - 1; i++) {
-        final d = _distanceToSegment(userPt, fullTargetStroke[i], fullTargetStroke[i+1]);
-        if (d < minD) minD = d;
-      }
-      // Batas toleransi diperketat menjadi 1.2x (sekitar 14% layar)
-      if (minD > kProximityThreshold * 1.2) {
-        return 0.0; 
-      }
-    }
-
-    // 4. Anti-Scribble (Cek panjang total coretan)
-    double targetLen = _pathLength(fullTargetStroke);
-    double userLen = _pathLength(userPath);
-    
-    // Coretan tidak boleh melampaui 1.8x panjang garis aslinya
-    if (targetLen > 0 && userLen > targetLen * 1.8) {
-      return 0.0; 
-    }
-
-    // Jika lolos semua validasi ketat ini, berarti coretan sangat akurat!
-    return 1.0;
-  }
-
-  // Jarak terpendek dari titik p ke segmen garis v-w
-  double _distanceToSegment(Offset p, Offset v, Offset w) {
-    final l2 = pow(v.dx - w.dx, 2) + pow(v.dy - w.dy, 2);
-    if (l2 == 0) return _distance(p, v);
-    double t = ((p.dx - v.dx) * (w.dx - v.dx) + (p.dy - v.dy) * (w.dy - v.dy)) / l2;
-    t = t.clamp(0.0, 1.0);
-    final projection = Offset(v.dx + t * (w.dx - v.dx), v.dy + t * (w.dy - v.dy));
-    return _distance(p, projection);
-  }
-
-  double _pathLength(List<Offset> path) {
-    double len = 0;
-    for (int i = 1; i < path.length; i++) {
-      len += _distance(path[i-1], path[i]);
-    }
-    return len;
-  }
-
-  double _distance(Offset a, Offset b) {
-    return sqrt(pow(a.dx - b.dx, 2) + pow(a.dy - b.dy, 2));
-  }
-
   String _getPositiveFeedback() {
     const messages = [
-      '🌟 Wah, kamu hebat!',
-      '🎉 Bagus sekali!',
-      '⭐ Luar biasa!',
-      '🏆 Mantap!',
-      '🎊 Kamu bisa!',
+      'Wah, kamu hebat!',
+      'Bagus sekali!',
+      'Luar biasa!',
+      'Mantap!',
+      'Kamu bisa!',
     ];
     return messages[DateTime.now().second % messages.length];
   }

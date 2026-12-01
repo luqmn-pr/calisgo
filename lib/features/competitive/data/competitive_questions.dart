@@ -81,10 +81,11 @@ class CompetitiveQuestions {
           character: 'C',
           displayLabel: 'Huruf C',
           keyPoints: [
-            Offset(0.70, 0.20),
-            Offset(0.30, 0.20),
-            Offset(0.30, 0.80),
-            Offset(0.70, 0.80),
+            Offset(0.74, 0.22),
+            Offset(0.48, 0.12),
+            Offset(0.22, 0.50),
+            Offset(0.48, 0.88),
+            Offset(0.74, 0.78),
           ],
         ),
         const MenulisChallenge(

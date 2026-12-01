@@ -86,23 +86,9 @@ class BerhitungNotifier extends StateNotifier<BerhitungState> {
 
   void setObjectsInBox(int count) {
     if (state.phase != BerhitungPhase.answering) return;
-    
-    // Total objects is objectsInBox + objectsOutside when answering. 
-    // We can just calculate the total based on what was spawned initially.
-    final soal = state.currentSoal;
-    int total = 0;
-    switch (soal.type) {
-      case SoalType.pengurangan:
-        total = soal.angkaA;
-        break;
-      case SoalType.penjumlahan:
-      case SoalType.menghitung:
-        total = soal.angkaA + 10; // based on _initSoal logic where outside=10
-        break;
-    }
-    // Alternatively, we know the sum is always state.objectsInBox + state.objectsOutside before changing it.
+
     final currentTotal = state.objectsInBox + state.objectsOutside;
-    
+
     state = state.copyWith(
       objectsInBox: count,
       objectsOutside: currentTotal - count,

@@ -25,7 +25,7 @@ enum TemaType {
     id: 'lingkunganku',
     title: 'Tema "Lingkunganku"',
     shortTitle: 'Lingkunganku',
-    subtitle: 'Benda-benda di Sekitar Rumah & Sekolah Kita',
+    subtitle: 'Benda-benda di Lingkungan Kelas Kita',
     emoji: '🏫',
     assetPath: 'assets/images/tema_lingkungan.png',
     gradientColors: [Color(0xFFFFA726), Color(0xFFFB8C00)], // Warm Amber Orange

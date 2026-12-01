@@ -1,6 +1,5 @@
 import 'dart:math';
 import 'package:confetti/confetti.dart';
-import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,20 +10,16 @@ import '../../../../core/audio/sound_generator.dart';
 import '../../../../core/audio/tts_provider.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/app_sizes.dart';
-import '../../data/tumbuhan_model.dart';
-import '../../domain/tumbuhan_provider.dart';
+import '../../../../shared/widgets/playful_ui_kit.dart';
 import '../../../siswa/domain/siswa_provider.dart';
 import '../../../siswa/presentation/widgets/dialog_pilih_siswa.dart';
-import 'playful_ui_kit.dart';
-import 'susun_huruf_drag_game.dart';
+import '../../data/tumbuhan_model.dart';
+import '../../domain/tumbuhan_provider.dart';
+import 'susun_kata_parts.dart';
+import 'tema_step_shared_ui.dart';
 
 /// ===========================================================================
-/// SusunSukuKataTemaWidget — Fitur 1 Tematik: Menyusun Balok Huruf Drag & Drop
-///
-/// Menggunakan Flame Engine (sama dengan mekanik game membaca di Calisgo Pure):
-/// - Anak menyeret (drag) balok huruf alfabet dari baki bawah ke slot target di atas.
-/// - Snap otomatis saat balok dilepas tepat di atas slot.
-/// - Poin bintang hanya diberikan jika seluruh urutan huruf tersusun dengan benar.
+/// SusunSukuKataTemaWidget — Step 1: Menyusun Balok Huruf Kata (Drag & Drop 3D)
 /// ===========================================================================
 class SusunSukuKataTemaWidget extends ConsumerStatefulWidget {
   final TumbuhanModel plant;
@@ -38,10 +33,10 @@ class SusunSukuKataTemaWidget extends ConsumerStatefulWidget {
 
 class _SusunSukuKataTemaWidgetState
     extends ConsumerState<SusunSukuKataTemaWidget> {
-  late List<String> _targetLetters;
-  late List<String> _shuffledLetters;
-  late SusunHurufDragGame _game;
   late ConfettiController _confettiCtrl;
+  late List<String> _targetLetters;
+  late List<LetterTileItem> _availableItems;
+  late List<LetterTileItem?> _placedSlots;
 
   bool _isSuccess = false;
   bool _isWrong = false;
@@ -62,6 +57,7 @@ class _SusunSukuKataTemaWidgetState
     super.didUpdateWidget(oldWidget);
     if (oldWidget.plant.id != widget.plant.id) {
       _initGame();
+      _speakIntro();
     }
   }
 
@@ -74,23 +70,31 @@ class _SusunSukuKataTemaWidgetState
   void _initGame() {
     final word = widget.plant.kataTracing.toUpperCase().replaceAll(' ', '');
     _targetLetters = word.split('');
+    _placedSlots = List<LetterTileItem?>.filled(_targetLetters.length, null);
+
+    final items = <LetterTileItem>[];
+    for (int i = 0; i < _targetLetters.length; i++) {
+      final pal = LetterTileItem
+          .blockPalettes[i % LetterTileItem.blockPalettes.length];
+      items.add(
+        LetterTileItem(
+          id: i,
+          letter: _targetLetters[i],
+          color: pal['color']!,
+          shadowColor: pal['shadow']!,
+          borderColor: pal['border']!,
+        ),
+      );
+    }
 
     final rng = Random();
-    final letters = List<String>.from(_targetLetters);
-    letters.shuffle(rng);
-    if (letters.length > 1 && letters.join('') == _targetLetters.join('')) {
-      letters.insert(0, letters.removeLast());
+    final shuffled = List<LetterTileItem>.from(items)..shuffle(rng);
+    if (shuffled.length > 1 &&
+        shuffled.map((e) => e.letter).join('') == _targetLetters.join('')) {
+      shuffled.insert(0, shuffled.removeLast());
     }
-    _shuffledLetters = letters;
 
-    _game = SusunHurufDragGame(
-      correctSequence: _targetLetters,
-      availableLetters: _shuffledLetters,
-      audioService: ref.read(audioServiceProvider),
-      ttsService: ref.read(ttsServiceProvider),
-      onArrangementChanged: _onArrangementChanged,
-    );
-
+    _availableItems = shuffled;
     _isSuccess = false;
     _isWrong = false;
   }
@@ -98,14 +102,64 @@ class _SusunSukuKataTemaWidgetState
   void _speakIntro() {
     final lettersSpaced = _targetLetters.join(', ');
     ref.read(ttsServiceProvider).speak(
-          'Ayo seret balok huruf untuk kata ${widget.plant.kataTracing}: $lettersSpaced!',
+          'Ayo seret balok huruf untuk menyusun kata ${widget.plant.kataTracing}: $lettersSpaced!',
         );
   }
 
-  void _onArrangementChanged(bool isComplete, bool isCorrect) {
-    if (!mounted) return;
+  void _speakLetter(String letter) {
+    ref.read(audioServiceProvider).playSound(SoundType.pop);
+    ref.read(ttsServiceProvider).speak(letter);
+  }
 
-    if (!isComplete) {
+  void _onDropBlockToSlot(LetterTileItem item, int targetSlotIndex) {
+    ref.read(audioServiceProvider).playSound(SoundType.tap);
+
+    setState(() {
+      final oldSlotIdx = _placedSlots.indexOf(item);
+      if (oldSlotIdx != -1) {
+        _placedSlots[oldSlotIdx] = null;
+      }
+
+      final existingItemInSlot = _placedSlots[targetSlotIndex];
+      if (existingItemInSlot != null && existingItemInSlot.id != item.id) {
+        if (!_availableItems.contains(existingItemInSlot)) {
+          _availableItems.add(existingItemInSlot);
+        }
+      }
+
+      _placedSlots[targetSlotIndex] = item;
+      _availableItems.removeWhere((b) => b.id == item.id);
+      _isWrong = false;
+    });
+
+    _checkCompletion();
+  }
+
+  void _returnBlockToTray(int slotIndex) {
+    final item = _placedSlots[slotIndex];
+    if (item == null) return;
+
+    ref.read(audioServiceProvider).playSound(SoundType.pop);
+    setState(() {
+      _placedSlots[slotIndex] = null;
+      if (!_availableItems.contains(item)) {
+        _availableItems.add(item);
+      }
+      _isSuccess = false;
+      _isWrong = false;
+    });
+  }
+
+  void _resetGame() {
+    ref.read(audioServiceProvider).playSound(SoundType.tap);
+    setState(() {
+      _initGame();
+    });
+    ref.read(ttsServiceProvider).speak('Yuk coba susun lagi dari awal!');
+  }
+
+  void _checkCompletion() {
+    if (_placedSlots.contains(null)) {
       if (_isSuccess || _isWrong) {
         setState(() {
           _isSuccess = false;
@@ -115,42 +169,43 @@ class _SusunSukuKataTemaWidgetState
       return;
     }
 
-    if (isCorrect) {
-      ref.read(audioServiceProvider).playSound(SoundType.correct);
+    bool isMatch = true;
+    for (int i = 0; i < _targetLetters.length; i++) {
+      if (_placedSlots[i]?.letter != _targetLetters[i]) {
+        isMatch = false;
+        break;
+      }
+    }
+
+    if (isMatch) {
+      ref.read(audioServiceProvider).playSound(SoundType.celebration);
       _confettiCtrl.play();
       setState(() {
         _isSuccess = true;
         _isWrong = false;
       });
 
-      // Beri +1 bintang untuk siswa aktif jika bukan mode guru
+      ref
+          .read(tumbuhanProvider.notifier)
+          .markStepCompleted(TumbuhanStep.susunKata);
       ref.read(siswaProvider.notifier).beriBintang(widget.plant.id, bintang: 1);
 
       final activeSiswa = ref.read(siswaProvider).activeSiswa;
-      final targetWord = _targetLetters.join('');
-      final speechText = activeSiswa != null
-          ? 'Hebat sekali ${activeSiswa.nama}! Kamu menyusun kata $targetWord dengan benar dan mendapat satu bintang!'
-          : 'Hebat sekali! Kata $targetWord!';
-      ref.read(ttsServiceProvider).speak(speechText);
+      final word = _targetLetters.join('');
+      final msg = activeSiswa != null
+          ? 'Hebat sekali ${activeSiswa.nama}! Kata $word berhasil kamu susun dengan benar dan kamu mendapat satu bintang!'
+          : 'Hebat sekali! Kata $word!';
+      ref.read(ttsServiceProvider).speak(msg);
     } else {
       ref.read(audioServiceProvider).playSound(SoundType.incorrect);
       setState(() {
         _isWrong = true;
         _isSuccess = false;
       });
-      ref.read(ttsServiceProvider).speak('Susunan hurufnya belum pas, coba seret dan tukar lagi ya!');
+      ref.read(ttsServiceProvider).speak(
+            'Susunan hurufnya belum pas, coba ketuk atau seret untuk menukar huruf ya!',
+          );
     }
-  }
-
-  /// Reset semua balok kembali ke baki bawah
-  void _resetGame() {
-    ref.read(audioServiceProvider).playSound(SoundType.tap);
-    _game.resetAll();
-    setState(() {
-      _isSuccess = false;
-      _isWrong = false;
-    });
-    ref.read(ttsServiceProvider).speak('Yuk coba susun lagi dari awal!');
   }
 
   @override
@@ -164,366 +219,144 @@ class _SusunSukuKataTemaWidgetState
             horizontal: context.sw(14),
             vertical: context.sh(6),
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: Column(
             children: [
-              // ─── 1. Panel Kiri: Panggung Objek & Pengenalan Suara (30%) ───
+              // 1. Top Bar: Instruksi & Tombol Aksi
+              _buildTopInstructionBar(context, plant),
+
+              // 2. Main Play Area
               Expanded(
-                flex: 30,
                 child: GameCard(
                   padding: EdgeInsets.symmetric(
-                    horizontal: context.sw(14),
-                    vertical: context.sh(12),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      // Lingkaran Podium Objek
-                      Container(
-                        width: context.sw(110),
-                        height: context.sw(110),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: const Color(0xFFF1F8E9),
-                          border: Border.all(
-                            color: const Color(0xFFA5D6A7),
-                            width: 4.0,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF4CAF50).withValues(alpha: 0.25),
-                              blurRadius: 14,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Center(
-                          child: plant.treeAssetPath != null
-                              ? Image.asset(
-                                  plant.treeAssetPath!,
-                                  width: context.sw(84),
-                                  height: context.sw(84),
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (ctx, err, stack) => Text(
-                                    plant.emoji,
-                                    style: TextStyle(fontSize: context.sw(60)),
-                                  ),
-                                )
-                              : Text(
-                                  plant.emoji,
-                                  style: TextStyle(fontSize: context.sw(60)),
-                                ),
-                        ),
-                      ).animate().scale(curve: Curves.elasticOut),
-
-                      SizedBox(height: context.sh(10)),
-
-                      // Nama Objek
-                      Text(
-                        plant.nama,
-                        style: GoogleFonts.nunito(
-                          fontSize: context.fs(20),
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.textDark,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-
-                      SizedBox(height: context.sh(4)),
-
-                      // Tag Kategori Ramah Anak
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: context.sw(10),
-                          vertical: context.sh(3),
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE8F5E9),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: const Color(0xFFC8E6C9),
-                            width: 1.5,
-                          ),
-                        ),
-                        child: Text(
-                          '🌱 ${plant.category.label}',
-                          style: GoogleFonts.nunito(
-                            fontSize: context.fs(11),
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF2E7D32),
-                          ),
-                        ),
-                      ),
-
-                      SizedBox(height: context.sh(12)),
-
-                      // Tombol Suara TTS 3D Tactile
-                      Tactile3DButton(
-                        onPressed: _speakIntro,
-                        label: 'Dengarkan Suara 🔊',
-                        primaryColor: const Color(0xFF0288D1),
-                        shadowColor: const Color(0xFF01579B),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: context.sw(14),
-                          vertical: context.sh(8),
-                        ),
-                        borderRadius: 14,
-                        depth: 3.5,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              SizedBox(width: context.sw(12)),
-
-              // ─── 2. Panel Kanan: Papan Flame Game Drag & Drop (70%) ─────────
-              Expanded(
-                flex: 70,
-                child: GameCard(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: context.sw(14),
-                    vertical: context.sh(8),
+                    horizontal: context.sw(18),
+                    vertical: context.sh(10),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Baris Header Instruksi & Tombol Reset
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFFFF3E0),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Text('🧩', style: TextStyle(fontSize: 18)),
-                          ),
-                          SizedBox(width: context.sw(8)),
-                          Expanded(
-                            child: RichText(
-                              text: TextSpan(
-                                style: GoogleFonts.nunito(
-                                  fontSize: context.fs(14),
-                                  color: AppColors.textDark,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                                children: [
-                                  const TextSpan(text: 'Susun balok huruf untuk kata: '),
-                                  TextSpan(
-                                    text: plant.kataTracing.toUpperCase(),
-                                    style: const TextStyle(
-                                      color: Color(0xFFE65100),
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          // Tombol Reset 3D
-                          Tactile3DButton(
-                            onPressed: _resetGame,
-                            label: 'Ulangi',
-                            icon: const Icon(
-                              Icons.refresh_rounded,
-                              color: Colors.white,
-                              size: 16,
-                            ),
-                            primaryColor: const Color(0xFFFF9800),
-                            shadowColor: const Color(0xFFE65100),
-                            padding: EdgeInsets.symmetric(
-                              horizontal: context.sw(10),
-                              vertical: context.sh(6),
-                            ),
-                            borderRadius: 12,
-                            depth: 3.0,
-                          ),
-                        ],
-                      ),
-
-                      SizedBox(height: context.sh(6)),
-
-                      // Area Flame Game Canvas Drag & Drop
                       Expanded(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(18),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF9FAFB),
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
-                                color: _isSuccess
-                                    ? const Color(0xFF4CAF50)
-                                    : (_isWrong
-                                        ? const Color(0xFFEF5350)
-                                        : Colors.black.withValues(alpha: 0.08)),
-                                width: 2.0,
-                              ),
+                        flex: 52,
+                        child: Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: context.sw(14),
+                            vertical: context.sh(8),
+                          ),
+                          decoration: BoxDecoration(
+                            color: _isSuccess
+                                ? const Color(0xFFE8F5E9)
+                                : (_isWrong
+                                    ? const Color(0xFFFFEBEE)
+                                    : const Color(0xFFFFFDF8)),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: _isSuccess
+                                  ? const Color(0xFF4CAF50)
+                                  : (_isWrong
+                                      ? const Color(0xFFEF5350)
+                                      : const Color(0xFFFFE082)),
+                              width: 2.2,
                             ),
-                            child: GameWidget(game: _game),
+                          ),
+                          child: Row(
+                            children: [
+                              SusunKataMascotPodium(plant: plant),
+                              SizedBox(width: context.sw(16)),
+                              Expanded(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.flag_rounded,
+                                          size: 15,
+                                          color: _isSuccess
+                                              ? const Color(0xFF2E7D32)
+                                              : const Color(0xFFE65100),
+                                        ),
+                                        SizedBox(width: context.sw(4)),
+                                        Flexible(
+                                          child: Text(
+                                            _isSuccess
+                                                ? 'Hore! Kata tersusun sempurna!'
+                                                : (_isWrong
+                                                    ? 'Susunan belum pas, tukar baloknya ya!'
+                                                    : 'Kotak Target: Lepaskan balok huruf di sini'),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.nunito(
+                                              fontSize: context.fs(12),
+                                              fontWeight: FontWeight.w800,
+                                              color: _isSuccess
+                                                  ? const Color(0xFF2E7D32)
+                                                  : (_isWrong
+                                                      ? const Color(0xFFC62828)
+                                                      : const Color(0xFFE65100)),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    SizedBox(height: context.sh(6)),
+                                    Expanded(
+                                      child: SusunKataTargetSlotsRow(
+                                        targetLength: _targetLetters.length,
+                                        placedSlots: _placedSlots,
+                                        onDropBlock: _onDropBlockToSlot,
+                                        onReturnBlock: _returnBlockToTray,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-
-                      // Footer Bar saat Sukses atau Salah
+                      SizedBox(height: context.sh(10)),
+                      Expanded(
+                        flex: 48,
+                        child: SusunKataWoodenTray(
+                          targetLength: _targetLetters.length,
+                          availableItems: _availableItems,
+                          onSpeakLetter: _speakLetter,
+                        ),
+                      ),
                       if (_isSuccess) ...[
                         SizedBox(height: context.sh(8)),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            // Badge Bintang Siswa
-                            Flexible(
-                              child: Builder(
-                                builder: (ctx) {
-                                  final activeSiswa =
-                                      ref.watch(siswaProvider).activeSiswa;
-                                  if (activeSiswa != null) {
-                                    return Container(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: context.sw(10),
-                                        vertical: context.sh(5),
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFFFF8E1),
-                                        borderRadius: BorderRadius.circular(16),
-                                        border: Border.all(
-                                          color: const Color(0xFFFFB300),
-                                          width: 2,
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            activeSiswa.avatar,
-                                            style: TextStyle(
-                                              fontSize: context.fs(16),
-                                            ),
-                                          ),
-                                          SizedBox(width: context.sw(6)),
-                                          Flexible(
-                                            child: Text(
-                                              '+1 Bintang untuk !',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: GoogleFonts.nunito(
-                                                fontSize: context.fs(11),
-                                                fontWeight: FontWeight.w900,
-                                                color: const Color(0xFFE65100),
-                                              ),
-                                            ),
-                                          ),
-                                          SizedBox(width: context.sw(5)),
-                                          Container(
-                                            padding: EdgeInsets.symmetric(
-                                              horizontal: context.sw(5),
-                                              vertical: context.sh(2),
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFFFFB300),
-                                              borderRadius: BorderRadius.circular(10),
-                                            ),
-                                            child: Text(
-                                              '⭐ ',
-                                              style: GoogleFonts.nunito(
-                                                fontSize: context.fs(10),
-                                                fontWeight: FontWeight.w900,
-                                                color: Colors.white,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  } else {
-                                    return Container(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: context.sw(10),
-                                        vertical: context.sh(5),
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFEDE7F6),
-                                        borderRadius: BorderRadius.circular(14),
-                                      ),
-                                      child: Text(
-                                        'Mode Guru (Demonstrasi)',
-                                        style: GoogleFonts.nunito(
-                                          fontSize: context.fs(11),
-                                          fontWeight: FontWeight.w800,
-                                          color: const Color(0xFF5E35B1),
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                },
+                            const Flexible(child: TemaSiswaRewardPill()),
+                            OutlinedButton.icon(
+                              onPressed: () => DialogPilihSiswa.show(context),
+                              icon: const Icon(Icons.people_alt_rounded, size: 16),
+                              label: Text(
+                                'Ganti Siswa',
+                                style: GoogleFonts.nunito(
+                                  fontSize: context.fs(11),
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFFE65100),
+                                side: const BorderSide(
+                                  color: Color(0xFFFFB300),
+                                  width: 1.5,
+                                ),
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: context.sw(10),
+                                  vertical: context.sh(6),
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
                               ),
                             ),
-
-                            SizedBox(width: context.sw(8)),
-
-                            // Aksi: Ganti Siswa & Lanjut Menulis Katanya
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                OutlinedButton.icon(
-                                  onPressed: () => DialogPilihSiswa.show(context),
-                                  icon: const Icon(Icons.people_alt_rounded, size: 16),
-                                  label: Text(
-                                    'Ganti Siswa',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.nunito(
-                                      fontSize: context.fs(11),
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: const Color(0xFFE65100),
-                                    side: const BorderSide(
-                                      color: Color(0xFFFFB300),
-                                      width: 1.5,
-                                    ),
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: context.sw(10),
-                                      vertical: context.sh(7),
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(14),
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(width: context.sw(8)),
-                                Tactile3DButton(
-                                  onPressed: () {
-                                    ref.read(tumbuhanProvider.notifier).nextStep();
-                                  },
-                                  label: 'Lanjut Menulis ✏️ ➡️',
-                                  primaryColor: const Color(0xFF4CAF50),
-                                  shadowColor: const Color(0xFF2E7D32),
-                                  fontSize: context.fs(12),
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: context.sw(12),
-                                    vertical: context.sh(7),
-                                  ),
-                                  borderRadius: 16,
-                                  depth: 3.5,
-                                ).animate().scale(curve: Curves.elasticOut),
-                              ],
-                            ),
                           ],
-                        ),
-                      ] else if (_isWrong) ...[
-                        SizedBox(height: context.sh(6)),
-                        Center(
-                          child: Text(
-                            '❌ Susunan huruf belum tepat, seret dan tukar posisi balok ya!',
-                            style: GoogleFonts.nunito(
-                              fontSize: context.fs(11),
-                              fontWeight: FontWeight.w800,
-                              color: const Color(0xFFC62828),
-                            ),
-                          ),
                         ),
                       ],
                     ],
@@ -533,25 +366,138 @@ class _SusunSukuKataTemaWidgetState
             ],
           ),
         ),
-
-        // Confetti Overlay saat susunan berhasil
-        Align(
-          alignment: Alignment.topCenter,
-          child: ConfettiWidget(
-            confettiController: _confettiCtrl,
-            blastDirectionality: BlastDirectionality.explosive,
-            shouldLoop: false,
-            colors: const [
-              Colors.green,
-              Colors.orange,
-              Colors.blue,
-              Colors.yellow,
-              Colors.purple,
-              Colors.pink,
-            ],
-          ),
-        ),
+        TemaConfettiOverlay(controller: _confettiCtrl),
       ],
+    );
+  }
+
+  Widget _buildTopInstructionBar(BuildContext context, TumbuhanModel plant) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: context.sh(6)),
+      child: Row(
+        children: [
+          Expanded(
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: context.sw(14),
+                vertical: context.sh(7),
+              ),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  width: 2.0,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.06),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  GestureDetector(
+                    onTap: _speakIntro,
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFFFF3E0),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.volume_up_rounded,
+                        size: 20,
+                        color: Color(0xFFE65100),
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: context.sw(10)),
+                  Text(
+                    'Susun balok kata: ',
+                    style: GoogleFonts.nunito(
+                      fontSize: context.fs(14),
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: context.sw(10),
+                      vertical: context.sh(3),
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF3E0),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: const Color(0xFFFFB300),
+                        width: 1.8,
+                      ),
+                    ),
+                    child: Text(
+                      plant.kataTracing.toUpperCase(),
+                      style: GoogleFonts.fredoka(
+                        fontSize: context.fs(16),
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFFE65100),
+                        letterSpacing: 2.0,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          SizedBox(width: context.sw(10)),
+          Tactile3DButton(
+            onPressed: _resetGame,
+            label: 'Ulangi',
+            icon: const Icon(
+              Icons.refresh_rounded,
+              color: Colors.white,
+              size: 16,
+            ),
+            primaryColor: const Color(0xFFFF9800),
+            shadowColor: const Color(0xFFE65100),
+            fontSize: context.fs(12),
+            padding: EdgeInsets.symmetric(
+              horizontal: context.sw(12),
+              vertical: context.sh(7),
+            ),
+            borderRadius: 14,
+            depth: 3.5,
+          ),
+          SizedBox(width: context.sw(8)),
+          if (_isSuccess)
+            Tactile3DButton(
+              onPressed: () {
+                ref.read(tumbuhanProvider.notifier).nextStep();
+              },
+              icon: const Icon(
+                Icons.edit_rounded,
+                color: Colors.white,
+                size: 16,
+              ),
+              label: 'Lanjut Menulis!',
+              suffixIcon: const Icon(
+                Icons.arrow_forward_rounded,
+                color: Colors.white,
+                size: 16,
+              ),
+              primaryColor: const Color(0xFF43A047),
+              shadowColor: const Color(0xFF2E7D32),
+              fontSize: context.fs(12.5),
+              padding: EdgeInsets.symmetric(
+                horizontal: context.sw(14),
+                vertical: context.sh(7),
+              ),
+              borderRadius: 14,
+              depth: 3.5,
+            ).animate().scale(curve: Curves.elasticOut),
+        ],
+      ),
     );
   }
 }

@@ -36,25 +36,30 @@ class BattleResult {
 class BattleDatabase {
   static const String _key = 'calisgo_battle_history';
 
-  static Future<void> saveResult(BattleResult result) async {
-    final prefs = await SharedPreferences.getInstance();
-    final List<String> historyJson = prefs.getStringList(_key) ?? [];
-    
+  static Future<void> saveResult(
+    BattleResult result, {
+    SharedPreferences? prefs,
+  }) async {
+    final resolvedPrefs = prefs ?? await SharedPreferences.getInstance();
+    final List<String> historyJson = resolvedPrefs.getStringList(_key) ?? [];
+
     // Add new result
     historyJson.insert(0, jsonEncode(result.toJson()));
-    
+
     // Keep only last 20 battles
     if (historyJson.length > 20) {
       historyJson.removeLast();
     }
-    
-    await prefs.setStringList(_key, historyJson);
+
+    await resolvedPrefs.setStringList(_key, historyJson);
   }
 
-  static Future<List<BattleResult>> getHistory() async {
-    final prefs = await SharedPreferences.getInstance();
-    final List<String> historyJson = prefs.getStringList(_key) ?? [];
-    
+  static Future<List<BattleResult>> getHistory({
+    SharedPreferences? prefs,
+  }) async {
+    final resolvedPrefs = prefs ?? await SharedPreferences.getInstance();
+    final List<String> historyJson = resolvedPrefs.getStringList(_key) ?? [];
+
     return historyJson.map((jsonStr) {
       final map = jsonDecode(jsonStr) as Map<String, dynamic>;
       return BattleResult.fromJson(map);

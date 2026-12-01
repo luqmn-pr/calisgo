@@ -1,608 +1,614 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+
+import '../../../core/audio/audio_provider.dart';
+import '../../../core/audio/sound_generator.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_sizes.dart';
 import '../../../shared/widgets/settings_dialog.dart';
 
-class HomeScreen extends ConsumerStatefulWidget {
+/// Screen Pemilihan Pelajaran Calisgo (Membaca, Menulis, Berhitung)
+/// Mengusung tema Floating Game 3D Medallion yang 100% selaras dengan ModeSelectScreen.
+class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
-  ConsumerState<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends ConsumerState<HomeScreen> with TickerProviderStateMixin {
-  late AnimationController _floatController;
-
-  @override
-  void initState() {
-    super.initState();
-    _floatController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2000),
-    )..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _floatController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // ── Wall and Floor Background ─────────────────────────
-          Column(
-            children: [
-              Expanded(
-                flex: 6,
-                child: Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0xFFFFF9C4), Color(0xFFFFE082)], // Warm wall
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                flex: 4,
-                child: Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0xFFA1887F), Color(0xFF6D4C41)], // Wood floor
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          // ── Bunting flags top ────────────────────────────
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: _buildBuntingFlags(context),
-          ),
-
-          // ── Main layout ──────────────────────────────────
-          SafeArea(
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: context.sw(20),
-                vertical: context.sh(12),
-              ),
-              child: Row(
-                children: [
-                  // Left module cards
-                  Expanded(
-                    flex: 6,
-                    child: Padding(
-                      padding: EdgeInsets.only(right: context.sw(10)),
-                      child: _buildModuleSection(context),
-                    ),
-                  ),
-
-                  SizedBox(width: context.sw(16)),
-
-                  // Right character panel
-                  Expanded(flex: 4, child: _buildCharacterPanel(context)),
+          // ─── 1. Background Langit Biru Cerah & Alam (Selaras ModeSelectScreen) ─
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0xFF80D8FF), // Biru langit cerah atas
+                  Color(0xFFB3E5FC), // Biru muda tengah
+                  Color(0xFFE1F5FE), // Transisi lembut
+                  Color(0xFFDCEDC8), // Bukit hijau muda
+                  Color(0xFF81C784), // Rumput segar bawah
                 ],
+                stops: [0.0, 0.30, 0.60, 0.82, 1.0],
               ),
             ),
           ),
 
-          // ── Corner buttons ────────────────────────────
-          Positioned(
-            top: context.sh(14),
-            left: context.sw(14),
-            child: GestureDetector(
-              onTap: () {
-                if (context.canPop()) { context.pop(); } else { context.go('/mode-select'); }
-              },
-              child: Container(
-                width: context.sw(42),
-                height: context.sw(42),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFFEF5350),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFEF5350).withValues(alpha: 0.5),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Icon(
-                  Icons.arrow_back_rounded,
-                  color: Colors.white,
-                  size: context.sw(22),
-                ),
-              ),
-            ).animate(delay: 800.ms).fadeIn().scale(),
-          ),
-          Positioned(
-            top: context.sh(14),
-            right: context.sw(14),
-            child: Row(
+          // ─── 2. Dekorasi Awan & Bintang Latar (Non-interaktif) ─────────────
+          _buildSceneDecoration(context),
+
+          // ─── 3. Main Content: Header & 3 Pelajaran Mengambang ──────────────
+          SafeArea(
+            child: Column(
               children: [
-                GestureDetector(
-                  onTap: () {
-                    context.push('/leaderboard');
-                  },
-                  child: Container(
-                    width: context.sw(42),
-                    height: context.sw(42),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0xFFFFB300),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFFFFB300).withValues(alpha: 0.5),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
+                SizedBox(height: context.sh(8)),
+
+                // Header Cloud "✨ Pilih Pelajaran ✨"
+                _buildHeaderTitle(context),
+
+                SizedBox(height: context.sh(4)),
+
+                // 3 Floating Game Items (Tanpa Card / Kotak Papan Tulis)
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: context.sw(16)),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        // 1. Membaca
+                        Expanded(
+                          child: _FloatingModuleItem(
+                            imageAsset: 'assets/images/module_membaca.png',
+                            title: 'Membaca',
+                            subtitle: 'Mengenal Huruf & Kata',
+                            accentColor: const Color(0xFF0D47A1),
+                            glowColor: const Color(0xFF29B6F6),
+                            buttonColor: const Color(0xFF1E88E5),
+                            buttonShadow: const Color(0xFF0D47A1),
+                            floatIndex: 0,
+                            onTap: () {
+                              ref.read(audioServiceProvider).playSound(SoundType.pop);
+                              context.push('/membaca');
+                            },
+                          ),
+                        ),
+
+                        SizedBox(width: context.sw(20)),
+
+                        // 2. Menulis
+                        Expanded(
+                          child: _FloatingModuleItem(
+                            imageAsset: 'assets/images/module_menulis.png',
+                            title: 'Menulis',
+                            subtitle: 'Menebalkan Garis & Huruf',
+                            accentColor: const Color(0xFF1B5E20),
+                            glowColor: const Color(0xFF4CAF50),
+                            buttonColor: const Color(0xFF43A047),
+                            buttonShadow: const Color(0xFF1B5E20),
+                            floatIndex: 1,
+                            onTap: () {
+                              ref.read(audioServiceProvider).playSound(SoundType.pop);
+                              context.push('/menulis');
+                            },
+                          ),
+                        ),
+
+                        SizedBox(width: context.sw(20)),
+
+                        // 3. Berhitung
+                        Expanded(
+                          child: _FloatingModuleItem(
+                            imageAsset: 'assets/images/module_berhitung.png',
+                            title: 'Berhitung',
+                            subtitle: 'Menghitung & Menjumlah',
+                            accentColor: const Color(0xFFBF360C),
+                            glowColor: const Color(0xFFFF9800),
+                            buttonColor: const Color(0xFFFB8C00),
+                            buttonShadow: const Color(0xFFBF360C),
+                            floatIndex: 2,
+                            onTap: () {
+                              ref.read(audioServiceProvider).playSound(SoundType.pop);
+                              context.push('/berhitung');
+                            },
+                          ),
                         ),
                       ],
                     ),
-                    child: Icon(
-                      Icons.emoji_events_rounded,
-                      color: Colors.white,
-                      size: context.sw(22),
-                    ),
                   ),
-                ).animate(delay: 850.ms).fadeIn().scale(),
-                SizedBox(width: context.sw(12)),
-                GestureDetector(
-                  onTap: () {
-                    SettingsDialog.show(context);
-                  },
-                  child: Container(
-                    width: context.sw(42),
-                    height: context.sw(42),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0xFF29B6F6),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF29B6F6).withValues(alpha: 0.5),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Icon(
-                      Icons.settings_rounded,
-                      color: Colors.white,
-                      size: context.sw(22),
-                    ),
-                  ),
-                ).animate(delay: 900.ms).fadeIn().scale(),
+                ),
+
+                SizedBox(height: context.sh(8)),
               ],
             ),
           ),
+
+          // ─── 4. Tombol Kembali di Pojok Kiri Atas ─────────────────────────
+          _buildBackButton(context, ref),
+
+          // ─── 5. Tombol Aksi di Pojok Kanan Atas ───────────────────────────
+          _buildTopRightActions(context, ref),
         ],
       ),
     );
   }
 
-  // ─── Bunting flags decoration ────────────────────────────────
-  Widget _buildBuntingFlags(BuildContext context) {
-    const flagColors = [
-      Color(0xFFEF5350),
-      Color(0xFFFF9800),
-      Color(0xFFFFEB3B),
-      Color(0xFF66BB6A),
-      Color(0xFF29B6F6),
-      Color(0xFF7E57C2),
-      Color(0xFFEC407A),
-      Color(0xFFFF7043),
-      Color(0xFF26C6DA),
-      Color(0xFFEF5350),
-      Color(0xFFFF9800),
-      Color(0xFFFFEB3B),
-      Color(0xFF66BB6A),
-    ];
+  /// Header pill "✨ Pilih Pelajaran ✨"
+  Widget _buildHeaderTitle(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: context.sw(28),
+        vertical: context.sh(6),
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(32),
+        border: Border.all(
+          color: const Color(0xFFFFB300),
+          width: 2.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFFF8F00).withValues(alpha: 0.35),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+          const BoxShadow(
+            color: Color(0xFFFFECB3),
+            blurRadius: 0,
+            offset: Offset(0, 3.5),
+          ),
+        ],
+      ),
+      child: Text(
+        'Pilih Pelajaran',
+        style: GoogleFonts.fredoka(
+          fontSize: context.fs(24),
+          fontWeight: FontWeight.w700,
+          color: AppColors.textDark,
+          letterSpacing: 0.6,
+        ),
+      ),
+    ).animate().fadeIn(duration: 350.ms).slideY(begin: -0.4, end: 0);
+  }
 
-    return SizedBox(
-      height: context.sh(28),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: List.generate(flagColors.length, (i) {
-          return Container(
-            width: context.sw(28),
-            height: context.sh(22),
-            decoration: BoxDecoration(
-              color: flagColors[i],
-              borderRadius: const BorderRadius.only(
-                bottomLeft: Radius.circular(4),
-                bottomRight: Radius.circular(4),
+  /// Dekorasi awan dan bintang di background (IgnorePointer agar tidak menghalangi sentuhan)
+  Widget _buildSceneDecoration(BuildContext context) {
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: Stack(
+          children: [
+            Positioned(
+              top: context.sh(14),
+              left: context.sw(10),
+              child: Opacity(
+                opacity: 0.7,
+                child: Icon(Icons.cloud_rounded, size: context.sw(85), color: Colors.white),
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: flagColors[i].withValues(alpha: 0.4),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
             ),
-          );
-        }),
+            Positioned(
+              top: context.sh(25),
+              right: context.sw(15),
+              child: Opacity(
+                opacity: 0.6,
+                child: Icon(Icons.cloud_rounded, size: context.sw(70), color: Colors.white),
+              ),
+            ),
+            Positioned(
+              bottom: context.sh(16),
+              left: context.sw(20),
+              child: Icon(
+                Icons.star_rounded,
+                size: context.fs(20),
+                color: const Color(0xFFFFD54F),
+              ),
+            ),
+            Positioned(
+              bottom: context.sh(20),
+              right: context.sw(24),
+              child: Opacity(
+                opacity: 0.9,
+                child: Icon(
+                  Icons.star_rounded,
+                  size: context.fs(16),
+                  color: const Color(0xFFFFF176),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  // ─── Character panel (right) ──────────────────────────────────────
-  Widget _buildCharacterPanel(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _floatController,
-      builder: (_, child) => Transform.translate(
-        offset: Offset(0, -8 * _floatController.value),
-        child: child,
-      ),
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.bottomCenter,
-        children: [
-          // Boy Character
-          Positioned(
-            bottom: context.sh(-140),
-            right: context.sw(-100),
-            child: Image.asset(
-              'assets/images/char_boy.png',
-              height: context.sh(550),
-              fit: BoxFit.contain,
-            ).animate(delay: 200.ms).fadeIn().slideX(begin: 0.5, end: 0),
+  /// Tombol Back di Pojok Kiri Atas
+  Widget _buildBackButton(BuildContext context, WidgetRef ref) {
+    return Positioned(
+      top: context.sh(12),
+      left: context.sw(14),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          ref.read(audioServiceProvider).playSound(SoundType.tap);
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/mode-select');
+          }
+        },
+        child: Container(
+          width: context.sh(46),
+          height: context.sh(46),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: const Color(0xFFEF5350),
+            border: Border.all(color: Colors.white, width: 2.4),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFFC62828).withValues(alpha: 0.9),
+                blurRadius: 0,
+                offset: const Offset(0, 3.5),
+              ),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.15),
+                blurRadius: 8,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
-          
-          // Speech Bubble
-          Positioned(
-            top: context.sh(110),
-            right: context.sw(250),
+          child: Icon(
+            Icons.arrow_back_rounded,
+            color: Colors.white,
+            size: context.fs(24),
+          ),
+        ),
+      ).animate().fadeIn(duration: 300.ms).scale(),
+    );
+  }
+
+  /// Tombol Aksi di Pojok Kanan Atas
+  Widget _buildTopRightActions(BuildContext context, WidgetRef ref) {
+    return Positioned(
+      top: context.sh(12),
+      right: context.sw(14),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Tombol Prestasi / Papan Skor
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              ref.read(audioServiceProvider).playSound(SoundType.tap);
+              context.push('/leaderboard');
+            },
             child: Container(
               padding: EdgeInsets.symmetric(
-                horizontal: context.sw(12),
-                vertical: context.sh(8),
+                horizontal: context.sw(14),
+                vertical: context.sh(6),
               ),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: const Color(0xFFFFB300), width: 2.2),
                 boxShadow: [
                   BoxShadow(
+                    color: const Color(0xFFFF8F00).withValues(alpha: 0.5),
+                    blurRadius: 0,
+                    offset: const Offset(0, 3.5),
+                  ),
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.1),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.emoji_events_rounded, color: Color(0xFFFFB300), size: 16),
+                  SizedBox(width: context.sw(6)),
+                  Text(
+                    'Prestasi',
+                    style: GoogleFonts.nunito(
+                      fontSize: context.fs(13),
+                      fontWeight: FontWeight.w900,
+                      color: const Color(0xFFE65100),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ).animate().fadeIn(duration: 300.ms).scale(),
+
+          SizedBox(width: context.sw(10)),
+
+          // Tombol Pengaturan
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              ref.read(audioServiceProvider).playSound(SoundType.tap);
+              SettingsDialog.show(context);
+            },
+            child: Container(
+              width: context.sh(44),
+              height: context.sh(44),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFF29B6F6),
+                border: Border.all(color: Colors.white, width: 2.2),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF0288D1).withValues(alpha: 0.9),
+                    blurRadius: 0,
+                    offset: const Offset(0, 3.5),
+                  ),
+                  BoxShadow(
                     color: Colors.black.withValues(alpha: 0.15),
-                    blurRadius: 10,
+                    blurRadius: 8,
                     offset: const Offset(0, 4),
                   ),
                 ],
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Halo Teman!',
-                    style: GoogleFonts.nunito(
-                      fontSize: context.fs(14),
-                      fontWeight: FontWeight.w900,
-                      color: const Color(0xFF0277BD),
-                    ),
-                  ),
-                  SizedBox(height: context.sh(2)),
-                  Text(
-                    'Ayo kita belajar\nsama-sama!',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.nunito(
-                      fontSize: context.fs(10),
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textDark,
-                    ),
-                  ),
-                ],
+              child: Icon(
+                Icons.settings_rounded,
+                color: Colors.white,
+                size: context.fs(22),
               ),
-            ).animate(delay: 800.ms).scale(
-                  curve: Curves.elasticOut,
-                  duration: 600.ms,
-                ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ─── Module section (left) ──────────────────────────────────
-  Widget _buildModuleSection(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: context.sw(16),
-        vertical: context.sh(16),
-      ),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1B3E2D), // Blackboard dark green
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: const Color(0xFF5D4037), // Wooden border
-          width: 8,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.25),
-            blurRadius: 10,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Section title
-          Center(
-            child: Text(
-              'Pilih Pelajaran',
-              style: GoogleFonts.nunito(
-                fontSize: context.fs(22),
-                fontWeight: FontWeight.w900,
-                color: Colors.white.withValues(alpha: 0.95),
-              ),
-            )
-                .animate(delay: 200.ms)
-                .fadeIn()
-                .slideX(begin: -0.2, end: 0),
-          ),
-
-          SizedBox(height: context.sh(12)),
-
-          // 3 Module cards side-by-side (Pure Calistung: Membaca, Menulis, Berhitung)
-          Expanded(
-            child: Row(
-              children: [
-                _ModuleCard(
-                  imageAsset: 'assets/images/module_membaca.png',
-                  emoji: '📖',
-                  title: 'Membaca',
-                  subtitle: 'Mengenal\nHuruf & Kata',
-                  color: AppColors.membacaColor,
-                  route: '/membaca',
-                  delay: 0,
-                  bgColor: const Color(0xFFFF8A65),
-                  shadowColor: const Color(0xFFD84315),
-                ),
-                SizedBox(width: context.sw(12)),
-                _ModuleCard(
-                  imageAsset: 'assets/images/module_menulis.png',
-                  emoji: '✏️',
-                  title: 'Menulis',
-                  subtitle: 'Menebalkan\nHuruf',
-                  color: AppColors.menulisColor,
-                  route: '/menulis',
-                  delay: 80,
-                  bgColor: const Color(0xFF66BB6A),
-                  shadowColor: const Color(0xFF2E7D32),
-                ),
-                SizedBox(width: context.sw(12)),
-                _ModuleCard(
-                  imageAsset: 'assets/images/module_berhitung.png',
-                  emoji: '🔢',
-                  title: 'Berhitung',
-                  subtitle: 'Menghitung\n& Menjumlah',
-                  color: AppColors.berhitungColor,
-                  route: '/berhitung',
-                  delay: 160,
-                  bgColor: const Color(0xFFAB47BC),
-                  shadowColor: const Color(0xFF6A1B9A),
-                ),
-              ],
             ),
-          ),
+          ).animate().fadeIn(duration: 300.ms).scale(),
         ],
       ),
     );
   }
 }
 
-// ─── Module Card ─────────────────────────────────────────────────
-class _ModuleCard extends ConsumerStatefulWidget {
-  final String? imageAsset;
-  final String emoji;
+// ═══════════════════════════════════════════════════════════════════════════════
+// _FloatingModuleItem — Item Pelajaran Mengambang (100% Responsif & Taktil)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+class _FloatingModuleItem extends StatefulWidget {
+  final String imageAsset;
   final String title;
   final String subtitle;
-  final Color color;
-  final String route;
-  final int delay;
-  final Color bgColor;
-  final Color shadowColor;
+  final Color accentColor;
+  final Color glowColor;
+  final Color buttonColor;
+  final Color buttonShadow;
+  final int floatIndex;
+  final VoidCallback onTap;
 
-  const _ModuleCard({
-    this.imageAsset,
-    required this.emoji,
+  const _FloatingModuleItem({
+    required this.imageAsset,
     required this.title,
     required this.subtitle,
-    required this.color,
-    required this.route,
-    required this.delay,
-    required this.bgColor,
-    required this.shadowColor,
+    required this.accentColor,
+    required this.glowColor,
+    required this.buttonColor,
+    required this.buttonShadow,
+    required this.floatIndex,
+    required this.onTap,
   });
 
   @override
-  ConsumerState<_ModuleCard> createState() => _ModuleCardState();
+  State<_FloatingModuleItem> createState() => _FloatingModuleItemState();
 }
 
-class _ModuleCardState extends ConsumerState<_ModuleCard>
-    with SingleTickerProviderStateMixin {
+class _FloatingModuleItemState extends State<_FloatingModuleItem>
+    with TickerProviderStateMixin {
+  late AnimationController _floatController;
   late AnimationController _pressController;
-  late Animation<double> _scaleAnim;
-  bool _pressed = false;
+  late Animation<double> _pressAnim;
 
   @override
   void initState() {
     super.initState();
+
+    // Bobbing mengambang naik-turun halus (1800ms)
+    _floatController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1800),
+    )..repeat(reverse: true);
+
+    // Animasi press tactile feedback
     _pressController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 150),
+      duration: const Duration(milliseconds: 90),
     );
-    _scaleAnim = Tween<double>(begin: 1.0, end: 0.92).animate(
+    _pressAnim = Tween<double>(begin: 1.0, end: 0.92).animate(
       CurvedAnimation(parent: _pressController, curve: Curves.easeInOut),
     );
   }
 
   @override
   void dispose() {
+    _floatController.dispose();
     _pressController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
+    // Phase offset untuk bobbing agar 3 item tidak bergerak seragam
+    final phase = widget.floatIndex * (math.pi * 2 / 3);
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onTap,
+      onTapDown: (_) => _pressController.forward(),
+      onTapUp: (_) => _pressController.reverse(),
+      onTapCancel: () => _pressController.reverse(),
       child: AnimatedBuilder(
-        animation: _scaleAnim,
-        builder: (_, child) => Transform.scale(
-          scale: _scaleAnim.value,
-          child: child,
-        ),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (_) {
-            setState(() => _pressed = true);
-            _pressController.forward();
-          },
-          onTap: () {
-            setState(() => _pressed = false);
-            _pressController.reverse();
-            context.push(widget.route);
-          },
-          onTapCancel: () {
-            setState(() => _pressed = false);
-            _pressController.reverse();
-          },
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(context.sw(22)),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  widget.bgColor,
-                  widget.shadowColor.withValues(alpha: 0.85),
-                ],
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: widget.shadowColor.withValues(alpha: _pressed ? 0.7 : 0.45),
-                  blurRadius: _pressed ? 6 : 16,
-                  offset: Offset(0, _pressed ? 2 : 8),
-                  spreadRadius: _pressed ? 0 : 1,
-                ),
-                BoxShadow(
-                  color: Colors.white.withValues(alpha: 0.1),
-                  blurRadius: 4,
-                  offset: const Offset(-2, -2),
-                ),
-              ],
-              
+        animation: Listenable.merge([_floatController, _pressAnim]),
+        builder: (context, child) {
+          final floatOffset = math.sin(_floatController.value * math.pi + phase) * 6.0;
+
+          return Transform.translate(
+            offset: Offset(0, floatOffset),
+            child: Transform.scale(
+              scale: _pressAnim.value,
+              child: child,
             ),
-            child: Stack(
+          );
+        },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            // ── 1. Floating 3D Medallion (Ukuran Besar & Proporsional) ─────────
+            Stack(
               alignment: Alignment.center,
+              clipBehavior: Clip.none,
               children: [
-                // Shine effect top
+                // Ground shadow langsung pas di bawah medali
                 Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
+                  bottom: -context.sh(4),
                   child: Container(
-                    height: context.sh(50),
+                    width: context.sh(125),
+                    height: context.sh(15),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.only(
-                        topLeft: Radius.circular(context.sw(22)),
-                        topRight: Radius.circular(context.sw(22)),
-                      ),
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.white.withValues(alpha: 0.2),
-                          Colors.transparent,
-                        ],
-                      ),
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.20),
+                          blurRadius: 16,
+                          spreadRadius: 2,
+                        ),
+                        BoxShadow(
+                          color: widget.glowColor.withValues(alpha: 0.35),
+                          blurRadius: 22,
+                          spreadRadius: 4,
+                        ),
+                      ],
                     ),
                   ),
                 ),
-                // Content
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: context.sw(8),
-                    vertical: context.sh(12),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      // 3D Game Icon / Asset in circle
-                      Container(
-                        width: context.sw(90),
-                        height: context.sw(90),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withValues(alpha: 0.25),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.12),
-                              blurRadius: 8,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        padding: EdgeInsets.all(context.sw(8)),
-                        child: widget.imageAsset != null
-                            ? Image.asset(
-                                widget.imageAsset!,
-                                fit: BoxFit.contain,
-                              )
-                            : Center(
-                                child: Text(
-                                  widget.emoji,
-                                  style: TextStyle(fontSize: context.sw(42)),
-                                ),
-                              ),
-                      ),
-                      SizedBox(height: context.sh(12)),
-                      Text(
-                        widget.title,
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.nunito(
-                          fontSize: context.fs(16),
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          shadows: [
-                            Shadow(
-                              color: Colors.black.withValues(alpha: 0.3),
-                              blurRadius: 4,
-                              offset: const Offset(1, 2),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+
+                // Gambar Medali 3D Mengambang (Besar, Megah & Proporsional)
+                SizedBox(
+                  width: context.sh(195),
+                  height: context.sh(195),
+                  child: Image.asset(
+                    widget.imageAsset,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.high,
                   ),
                 ),
               ],
             ),
-          )
-              .animate(
-                delay: Duration(milliseconds: widget.delay + 300),
-              )
-              .fadeIn(duration: 400.ms)
-              .slideY(begin: 0.4, end: 0, curve: Curves.easeOut),
+
+            SizedBox(height: context.sh(8)),
+
+            // ── 2. Judul Pelajaran (Snug & Dekat di Bawah Medali) ─────────────
+            Text(
+              widget.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.fredoka(
+                fontSize: context.fs(22),
+                fontWeight: FontWeight.w700,
+                color: widget.accentColor,
+                letterSpacing: 0.5,
+                shadows: [
+                  Shadow(
+                    color: Colors.white.withValues(alpha: 0.95),
+                    blurRadius: 4,
+                    offset: const Offset(0, 1.5),
+                  ),
+                  Shadow(
+                    color: widget.glowColor.withValues(alpha: 0.6),
+                    blurRadius: 10,
+                  ),
+                ],
+              ),
+            ),
+
+            SizedBox(height: context.sh(4)),
+
+            // ── 3. Subtitle Pill ──────────────────────────────────────────
+            Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: context.sw(12),
+                vertical: context.sh(3),
+              ),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.85),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: widget.accentColor.withValues(alpha: 0.25),
+                  width: 1,
+                ),
+              ),
+              child: Text(
+                widget.subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.nunito(
+                  fontSize: context.fs(12),
+                  fontWeight: FontWeight.w800,
+                  color: widget.accentColor,
+                ),
+              ),
+            ),
+
+            SizedBox(height: context.sh(8)),
+
+            // ── 4. Tactile 3D Action Pill Button ─────────────────────────────
+            Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: context.sw(28),
+                vertical: context.sh(7),
+              ),
+              decoration: BoxDecoration(
+                color: widget.buttonColor,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.4),
+                  width: 1.5,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: widget.buttonShadow,
+                    blurRadius: 0,
+                    offset: const Offset(0, 3.5),
+                  ),
+                  BoxShadow(
+                    color: widget.buttonColor.withValues(alpha: 0.45),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Pilih',
+                    style: GoogleFonts.nunito(
+                      fontSize: context.fs(14),
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                      letterSpacing: 0.3,
+                    ),
+                  ),
+                  SizedBox(width: context.sw(5)),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: context.fs(15),
+                    color: Colors.white,
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

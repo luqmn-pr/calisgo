@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'tumbuhan_model.dart';
 
-/// Data untuk Tema Binatang (Ragam Satwa Darat, Air, dan Udara)
+/// Data untuk Tema Binatang (6 Satwa Pilihan: Darat, Air, dan Udara)
 class BinatangData {
   BinatangData._();
 
@@ -44,7 +44,8 @@ class BinatangData {
       targetKeranjang1: 3,
       targetKeranjang2: 4,
       itemAssetPath: 'assets/tema/binatang/items/item_kucing.png',
-      treeAssetPath: 'assets/tema/binatang/items/item_kucing.png',
+      treeAssetPath: 'assets/tema/binatang/habitats/cat_playground.png',
+      coloringAssetPath: 'assets/tema/binatang/coloring/color_kucing.png',
     ),
 
     // 2. Gajah
@@ -84,50 +85,11 @@ class BinatangData {
       targetKeranjang1: 2,
       targetKeranjang2: 3,
       itemAssetPath: 'assets/tema/binatang/items/item_gajah.png',
-      treeAssetPath: 'assets/tema/binatang/items/item_gajah.png',
+      treeAssetPath: 'assets/tema/binatang/habitats/habitat_gajah.png',
+      coloringAssetPath: 'assets/tema/binatang/coloring/color_gajah.png',
     ),
 
-    // 3. Singa
-    TumbuhanModel(
-      id: 'binatang_singa',
-      nama: 'Singa',
-      category: TumbuhanCategory.darat,
-      emoji: '🦁',
-      deskripsi:
-          'Singa dikenal sebagai raja hutan yang gagah dengan surai lebat di sekitar kepalanya.',
-      karakteristik: [
-        'Memiliki auman yang sangat keras: Roaaar!',
-        'Singa jantan memiliki surai rambut yang lebat.',
-        'Hidup berkelompok di padang sabana.',
-        'Sangat tangguh, kuat, dan pemberani.',
-      ],
-      audioSpeech:
-          'Ini adalah Singa sang raja hutan! Singa punya surai yang gagah dan auman yang kuat. Singa adalah satwa darat yang sangat tangguh!',
-      kataTracing: 'SINGA',
-      colorZones: [
-        ColorZoneDefinition(
-          id: 'badan',
-          label: 'Tubuh Singa',
-          referenceColor: Color(0xFFFFB300), // Kuning keemasan
-          hint: 'Warna kuning keemasan untuk tubuh singa',
-        ),
-        ColorZoneDefinition(
-          id: 'surai',
-          label: 'Surai Singa',
-          referenceColor: Color(0xFF8D6E63), // Coklat surai
-          hint: 'Warna coklat untuk surai singa yang gagah',
-        ),
-      ],
-      itemNama: 'Singa',
-      itemEmoji: '🦁',
-      totalItemDipohon: 8,
-      targetKeranjang1: 3,
-      targetKeranjang2: 4,
-      itemAssetPath: 'assets/tema/binatang/items/item_singa.png',
-      treeAssetPath: 'assets/tema/binatang/items/item_singa.png',
-    ),
-
-    // 4. Kelinci
+    // 3. Kelinci
     TumbuhanModel(
       id: 'binatang_kelinci',
       nama: 'Kelinci',
@@ -164,11 +126,12 @@ class BinatangData {
       targetKeranjang1: 4,
       targetKeranjang2: 3,
       itemAssetPath: 'assets/tema/binatang/items/item_kelinci.png',
-      treeAssetPath: 'assets/tema/binatang/items/item_kelinci.png',
+      treeAssetPath: 'assets/tema/binatang/habitats/habitat_kelinci.png',
+      coloringAssetPath: 'assets/tema/binatang/coloring/color_kelinci.png',
     ),
 
     // ─── SATWA AIR ──────────────────────────────────────────
-    // 5. Ikan
+    // 4. Ikan
     TumbuhanModel(
       id: 'binatang_ikan',
       nama: 'Ikan',
@@ -205,91 +168,12 @@ class BinatangData {
       targetKeranjang1: 4,
       targetKeranjang2: 5,
       itemAssetPath: 'assets/tema/binatang/items/item_ikan.png',
-      treeAssetPath: 'assets/tema/binatang/items/item_ikan.png',
-    ),
-
-    // 6. Lumba-lumba
-    TumbuhanModel(
-      id: 'binatang_lumba',
-      nama: 'Lumba-lumba',
-      category: TumbuhanCategory.air,
-      emoji: '🐬',
-      deskripsi:
-          'Lumba-lumba adalah hewan laut yang sangat ramah, cerdas, dan suka melompat di atas ombak.',
-      karakteristik: [
-        'Mamalia laut yang sangat cerdas.',
-        'Suka melompat tinggi di atas permukaan air laut.',
-        'Sangat ramah kepada manusia.',
-        'Berkomunikasi dengan suara siulan yang unik!',
-      ],
-      audioSpeech:
-          'Ini adalah Lumba-lumba yang ramah! Lumba-lumba tinggal di laut biru yang luas dan suka melompat tinggi dengan gembira!',
-      kataTracing: 'LUMBA',
-      colorZones: [
-        ColorZoneDefinition(
-          id: 'punggung',
-          label: 'Punggung Lumba-lumba',
-          referenceColor: Color(0xFF0288D1), // Biru laut dalam
-          hint: 'Warna biru tua untuk punggung lumba-lumba',
-        ),
-        ColorZoneDefinition(
-          id: 'perut',
-          label: 'Perut Lumba-lumba',
-          referenceColor: Color(0xFFE1F5FE), // Biru pucat
-          hint: 'Warna biru sangat muda untuk bagian perut',
-        ),
-      ],
-      itemNama: 'Lumba-lumba',
-      itemEmoji: '🐬',
-      totalItemDipohon: 6,
-      targetKeranjang1: 3,
-      targetKeranjang2: 2,
-      itemAssetPath: 'assets/tema/binatang/items/item_lumba.png',
-      treeAssetPath: 'assets/tema/binatang/items/item_lumba.png',
-    ),
-
-    // 7. Kepiting
-    TumbuhanModel(
-      id: 'binatang_kepiting',
-      nama: 'Kepiting',
-      category: TumbuhanCategory.air,
-      emoji: '🦀',
-      deskripsi:
-          'Kepiting memiliki cangkang keras dan dua capit yang kuat, sering berjalan menyamping di pantai.',
-      karakteristik: [
-        'Memiliki dua capit besar di tangannya.',
-        'Berjalan menyamping di atas pasir pantai.',
-        'Memiliki cangkang keras untuk perlindungan diri.',
-        'Bisa hidup di tepi pantai dan dasar laut.',
-      ],
-      audioSpeech:
-          'Ini adalah Kepiting! Kepiting punya dua capit yang kuat dan berjalan menyamping di tepi pantai berpasir!',
-      kataTracing: 'KEPITING',
-      colorZones: [
-        ColorZoneDefinition(
-          id: 'cangkang',
-          label: 'Cangkang Kepiting',
-          referenceColor: Color(0xFFE53935), // Merah terang
-          hint: 'Warna merah terang untuk cangkang kepiting',
-        ),
-        ColorZoneDefinition(
-          id: 'capit',
-          label: 'Capit Kepiting',
-          referenceColor: Color(0xFFFF5722), // Oranye kemerahan
-          hint: 'Warna oranye kemerahan untuk capit',
-        ),
-      ],
-      itemNama: 'Kepiting',
-      itemEmoji: '🦀',
-      totalItemDipohon: 8,
-      targetKeranjang1: 3,
-      targetKeranjang2: 4,
-      itemAssetPath: 'assets/tema/binatang/items/item_kepiting.png',
-      treeAssetPath: 'assets/tema/binatang/items/item_kepiting.png',
+      treeAssetPath: 'assets/tema/binatang/habitats/habitat_ikan.png',
+      coloringAssetPath: 'assets/tema/binatang/coloring/color_ikan.png',
     ),
 
     // ─── SATWA UDARA ──────────────────────────────────────────
-    // 8. Burung
+    // 5. Burung
     TumbuhanModel(
       id: 'binatang_burung',
       nama: 'Burung',
@@ -326,50 +210,11 @@ class BinatangData {
       targetKeranjang1: 4,
       targetKeranjang2: 3,
       itemAssetPath: 'assets/tema/binatang/items/item_burung.png',
-      treeAssetPath: 'assets/tema/binatang/items/item_burung.png',
+      treeAssetPath: 'assets/tema/binatang/habitats/habitat_burung.png',
+      coloringAssetPath: 'assets/tema/binatang/coloring/color_burung.png',
     ),
 
-    // 9. Kupu-kupu
-    TumbuhanModel(
-      id: 'binatang_kupu',
-      nama: 'Kupu-kupu',
-      category: TumbuhanCategory.udara,
-      emoji: '🦋',
-      deskripsi:
-          'Kupu-kupu adalah serangga bersayap warna-warni yang gemar mengisap nektar manis dari bunga.',
-      karakteristik: [
-        'Sayapnya bermotif indah dan berwarna-warni.',
-        'Terbang anggun dari satu bunga ke bunga lain.',
-        'Metamorfosis dari ulat yang berubah jadi kepompong.',
-        'Sangat menyukai madu nektar bunga.',
-      ],
-      audioSpeech:
-          'Ini adalah Kupu-kupu! Sayap kupu-kupu bermotif cantik warna-warni dan suka hinggap di atas bunga harum di taman!',
-      kataTracing: 'KUPU',
-      colorZones: [
-        ColorZoneDefinition(
-          id: 'sayap_atas',
-          label: 'Sayap Atas',
-          referenceColor: Color(0xFFAB47BC), // Ungu
-          hint: 'Warna ungu untuk sayap atas kupu-kupu',
-        ),
-        ColorZoneDefinition(
-          id: 'sayap_bawah',
-          label: 'Sayap Bawah',
-          referenceColor: Color(0xFFFF4081), // Pink cerah
-          hint: 'Warna merah muda cerah untuk sayap bawah',
-        ),
-      ],
-      itemNama: 'Kupu-kupu',
-      itemEmoji: '🦋',
-      totalItemDipohon: 10,
-      targetKeranjang1: 5,
-      targetKeranjang2: 4,
-      itemAssetPath: 'assets/tema/binatang/items/item_kupu.png',
-      treeAssetPath: 'assets/tema/binatang/items/item_kupu.png',
-    ),
-
-    // 10. Bebek
+    // 6. Bebek
     TumbuhanModel(
       id: 'binatang_bebek',
       nama: 'Bebek',
@@ -406,7 +251,8 @@ class BinatangData {
       targetKeranjang1: 4,
       targetKeranjang2: 4,
       itemAssetPath: 'assets/tema/binatang/items/item_bebek.png',
-      treeAssetPath: 'assets/tema/binatang/items/item_bebek.png',
+      treeAssetPath: 'assets/tema/binatang/habitats/habitat_bebek.png',
+      coloringAssetPath: 'assets/tema/binatang/coloring/color_bebek.png',
     ),
   ];
 

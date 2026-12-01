@@ -4,13 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/audio/audio_provider.dart';
+import '../../../core/audio/sound_generator.dart';
+import '../../../core/audio/tts_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_sizes.dart';
-import '../../../core/audio/audio_provider.dart';
-import '../../../core/audio/audio_service.dart';
-import '../../../core/audio/sound_generator.dart';
-import '../../../core/audio/tts_service.dart';
-import '../../../core/audio/tts_provider.dart';
+import '../../../shared/widgets/score_badge.dart';
 import '../data/membaca_data.dart';
 import '../domain/membaca_provider.dart';
 import 'widgets/membaca_drag_game.dart';
@@ -18,8 +17,32 @@ import 'widgets/membaca_drag_game.dart';
 class MembacaScreen extends ConsumerWidget {
   const MembacaScreen({super.key});
 
+  void _handleAudioFeedback(WidgetRef ref, MembacaState? prev, MembacaState next) {
+    if (next.isCorrect && !(prev?.isCorrect ?? false)) {
+      ref.read(audioServiceProvider).playSound(SoundType.correct);
+      String textToSpeak = '';
+      if (next.mode == MembacaMode.huruf) {
+        textToSpeak = MembacaData.hurufAZ[next.currentIndex].huruf;
+      } else if (next.mode == MembacaMode.kata) {
+        textToSpeak = MembacaData.kataLatihan[next.currentIndex].kata;
+      } else if (next.mode == MembacaMode.kalimat) {
+        textToSpeak = MembacaData.kalimatLatihan[next.currentIndex].kalimatUtuh;
+      }
+      if (textToSpeak.isNotEmpty) {
+        ref.read(ttsServiceProvider).speak(textToSpeak);
+      }
+    } else if (next.isError && !(prev?.isError ?? false)) {
+      ref.read(audioServiceProvider).playSound(SoundType.incorrect);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen<MembacaState>(
+      membacaProvider,
+      (prev, next) => _handleAudioFeedback(ref, prev, next),
+    );
+
     final state = ref.watch(membacaProvider);
 
     return Scaffold(
@@ -33,8 +56,8 @@ class MembacaScreen extends ConsumerWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  AppColors.membacaColor.withOpacity(0.25),
-                  AppColors.membacaColor.withOpacity(0.05),
+                  AppColors.membacaColor.withValues(alpha: 0.25),
+                  AppColors.membacaColor.withValues(alpha: 0.05),
                 ],
               ),
             ),
@@ -64,66 +87,48 @@ class MembacaScreen extends ConsumerWidget {
           if (state.isCorrect || state.isError)
             Align(
               alignment: Alignment.center,
-              child: Builder(builder: (context) {
-                if (state.isCorrect) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    ProviderScope.containerOf(context).read(audioServiceProvider).playSound(SoundType.correct);
-                    String textToSpeak = '';
-                    if (state.mode == MembacaMode.huruf) {
-                      textToSpeak = MembacaData.hurufAZ[state.currentIndex].huruf;
-                    } else if (state.mode == MembacaMode.kata) {
-                      textToSpeak = MembacaData.kataLatihan[state.currentIndex].kata;
-                    } else if (state.mode == MembacaMode.kalimat) {
-                      textToSpeak = MembacaData.kalimatLatihan[state.currentIndex].kalimatUtuh;
-                    }
-                    ProviderScope.containerOf(context).read(ttsServiceProvider).speak(textToSpeak);
-                  });
-                } else {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    ProviderScope.containerOf(context).read(audioServiceProvider).playSound(SoundType.incorrect);
-                  });
-                }
-                return Container(
-                  color: Colors.black.withOpacity(0.3),
-                  alignment: Alignment.center,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      (state.isCorrect
-                          ? Icon(
-                              Icons.check_circle_rounded,
-                              color: AppColors.correct,
-                              size: 120,
-                            )
-                          : const Icon(
-                              Icons.cancel_rounded,
-                              color: Colors.red,
-                              size: 120,
-                            ))
-                          .animate()
-                          .scale(curve: Curves.elasticOut)
-                          .then(delay: state.isError ? 0.ms : null)
-                          .shake(hz: state.isError ? 4 : 0),
-                      SizedBox(height: context.sh(16)),
-                      Text(
-                        state.isCorrect ? 'Hebat!' : 'Salah',
-                        style: GoogleFonts.nunito(
-                          fontSize: context.fs(36),
-                          color: state.isCorrect ? AppColors.correct : Colors.red,
-                          fontWeight: FontWeight.w900,
-                          shadows: [
-                            Shadow(
-                              color: Colors.white.withOpacity(0.8),
-                              blurRadius: 8,
-                            ),
-                          ],
-                        ),
+              child: Container(
+                color: Colors.black.withValues(alpha: 0.3),
+                alignment: Alignment.center,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    (state.isCorrect
+                            ? Icon(
+                                Icons.check_circle_rounded,
+                                color: AppColors.correct,
+                                size: context.fs(110),
+                              )
+                            : Icon(
+                                Icons.cancel_rounded,
+                                color: AppColors.incorrect,
+                                size: context.fs(110),
+                              ))
+                        .animate()
+                        .scale(curve: Curves.elasticOut)
+                        .then(delay: state.isError ? 0.ms : null)
+                        .shake(hz: state.isError ? 4 : 0),
+                    SizedBox(height: context.sh(16)),
+                    Text(
+                      state.isCorrect ? 'Hebat!' : 'Salah',
+                      style: GoogleFonts.nunito(
+                        fontSize: context.fs(36),
+                        color: state.isCorrect
+                            ? AppColors.correct
+                            : AppColors.incorrect,
+                        fontWeight: FontWeight.w900,
+                        shadows: [
+                          Shadow(
+                            color: Colors.white.withValues(alpha: 0.8),
+                            blurRadius: 8,
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                );
-              }),
+                    ),
+                  ],
+                ),
+              ),
             ),
         ],
       ),
@@ -147,37 +152,51 @@ class MembacaScreen extends ConsumerWidget {
                 children: [
                   GestureDetector(
                     onTap: () {
-                      ProviderScope.containerOf(context).read(audioServiceProvider).playSound(SoundType.tap);
+                      ref.read(audioServiceProvider).playSound(SoundType.tap);
                       context.pop();
                     },
                     child: Container(
-                      padding: const EdgeInsets.all(12),
+                      padding: EdgeInsets.all(context.sw(10)),
                       decoration: BoxDecoration(
                         color: AppColors.membacaColor,
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.membacaColor.withValues(alpha: 0.3),
+                            color:
+                                AppColors.membacaColor.withValues(alpha: 0.3),
                             blurRadius: 8,
                             offset: const Offset(0, 4),
                           ),
                         ],
                       ),
-                      child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 28),
+                      child: Icon(
+                        Icons.arrow_back_rounded,
+                        color: Colors.white,
+                        size: context.fs(24),
+                      ),
                     ),
                   ),
-                  SizedBox(width: context.sw(20)),
-                  Image.asset('assets/images/module_membaca.png', width: context.sw(42), height: context.sw(42), fit: BoxFit.contain),
-                  SizedBox(width: context.sw(8)),
+                  SizedBox(width: context.sw(16)),
+                  Image.asset(
+                    'assets/images/module_membaca.png',
+                    width: context.sw(42),
+                    height: context.sw(42),
+                    cacheWidth: 120,
+                    fit: BoxFit.contain,
+                  ),
                 ],
               ),
-              _ScoreChip(score: state.score, color: AppColors.membacaColor),
+              ScoreBadge(
+                score: state.score,
+                color: AppColors.membacaColor,
+                fontSize: context.fs(20),
+              ),
             ],
           ),
           _ModeToggle(
             currentMode: state.mode,
             onChanged: (m) {
-              ProviderScope.containerOf(context).read(audioServiceProvider).playSound(SoundType.tap);
+              ref.read(audioServiceProvider).playSound(SoundType.tap);
               ref.read(membacaProvider.notifier).setMode(m);
             },
           ),
@@ -201,7 +220,7 @@ class _ModeToggle extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -212,19 +231,19 @@ class _ModeToggle extends StatelessWidget {
         children: [
           _ToggleChip(
             label: 'Huruf',
-            icon: '🔤',
+            icon: Icons.abc_rounded,
             isActive: currentMode == MembacaMode.huruf,
             onTap: () => onChanged(MembacaMode.huruf),
           ),
           _ToggleChip(
             label: 'Kata',
-            icon: '📝',
+            icon: Icons.menu_book_rounded,
             isActive: currentMode == MembacaMode.kata,
             onTap: () => onChanged(MembacaMode.kata),
           ),
           _ToggleChip(
             label: 'Kalimat',
-            icon: '📚',
+            icon: Icons.auto_stories_rounded,
             isActive: currentMode == MembacaMode.kalimat,
             onTap: () => onChanged(MembacaMode.kalimat),
           ),
@@ -235,14 +254,16 @@ class _ModeToggle extends StatelessWidget {
 }
 
 class _ToggleChip extends StatelessWidget {
-  final String label, icon;
+  final String label;
+  final IconData icon;
   final bool isActive;
   final VoidCallback onTap;
-  const _ToggleChip(
-      {required this.label,
-      required this.icon,
-      required this.isActive,
-      required this.onTap});
+  const _ToggleChip({
+    required this.label,
+    required this.icon,
+    required this.isActive,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -260,7 +281,11 @@ class _ToggleChip extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Text(icon, style: TextStyle(fontSize: context.sw(14))),
+            Icon(
+              icon,
+              size: context.fs(16),
+              color: isActive ? Colors.white : AppColors.membacaColor,
+            ),
             SizedBox(width: context.sw(4)),
             Text(
               label,
@@ -272,76 +297,6 @@ class _ToggleChip extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-// ── Score chip ───────────────────────────────────────────────────
-class _ScoreChip extends StatelessWidget {
-  final int score;
-  final Color color;
-  const _ScoreChip({required this.score, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 20,
-        vertical: 12,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text('⭐', style: TextStyle(fontSize: 24)),
-          const SizedBox(width: 8),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 300),
-            transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-            child: Text(
-              '$score',
-              key: ValueKey(score),
-              style: GoogleFonts.nunito(
-                color: color,
-                fontWeight: FontWeight.w900,
-                fontSize: 24,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Navigation button ────────────────────────────────────────────
-class _NavBtn extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onTap;
-  const _NavBtn({required this.icon, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: EdgeInsets.all(context.sw(8)),
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.25),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(icon, color: Colors.white, size: context.sw(18)),
       ),
     );
   }
@@ -362,7 +317,7 @@ class _HurufView extends StatelessWidget {
         _ArrowBtn(
           icon: Icons.chevron_left_rounded,
           onTap: () {
-            ProviderScope.containerOf(context).read(audioServiceProvider).playSound(SoundType.tap);
+            ref.read(audioServiceProvider).playSound(SoundType.tap);
             ref.read(membacaProvider.notifier).prevHuruf();
           },
         ),
@@ -381,7 +336,7 @@ class _HurufView extends StatelessWidget {
                     )
                     .fadeIn(duration: 300.ms),
                 SizedBox(width: context.sw(32)),
-                _ContohCard(huruf: huruf)
+                _ContohCard(huruf: huruf, ref: ref)
                     .animate(key: ValueKey('c${state.currentIndex}'))
                     .fadeIn(duration: 400.ms)
                     .slideX(begin: 0.3, end: 0),
@@ -392,7 +347,7 @@ class _HurufView extends StatelessWidget {
         _ArrowBtn(
           icon: Icons.chevron_right_rounded,
           onTap: () {
-            ProviderScope.containerOf(context).read(audioServiceProvider).playSound(SoundType.tap);
+            ref.read(audioServiceProvider).playSound(SoundType.tap);
             ref.read(membacaProvider.notifier).nextHuruf();
           },
         ),
@@ -410,8 +365,8 @@ class _HurufCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () {
-        ProviderScope.containerOf(context).read(audioServiceProvider).playSound(SoundType.tap);
-        ProviderScope.containerOf(context).read(ttsServiceProvider).speak(huruf.huruf);
+        ref.read(audioServiceProvider).playSound(SoundType.tap);
+        ref.read(ttsServiceProvider).speak(huruf.huruf);
         ref.read(membacaProvider.notifier).toggleAnswer();
       },
       child: Container(
@@ -422,7 +377,7 @@ class _HurufCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(context.sw(24)),
           boxShadow: [
             BoxShadow(
-              color: AppColors.membacaColor.withOpacity(0.35),
+              color: AppColors.membacaColor.withValues(alpha: 0.35),
               blurRadius: 20,
               offset: const Offset(0, 8),
             ),
@@ -456,7 +411,7 @@ class _HurufCard extends StatelessWidget {
                 vertical: context.sh(3),
               ),
               decoration: BoxDecoration(
-                color: AppColors.membacaColor.withOpacity(0.1),
+                color: AppColors.membacaColor.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
@@ -477,14 +432,15 @@ class _HurufCard extends StatelessWidget {
 
 class _ContohCard extends StatelessWidget {
   final HurufModel huruf;
-  const _ContohCard({required this.huruf});
+  final WidgetRef ref;
+  const _ContohCard({required this.huruf, required this.ref});
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () {
-        ProviderScope.containerOf(context).read(audioServiceProvider).playSound(SoundType.tap);
-        ProviderScope.containerOf(context).read(ttsServiceProvider).speak(huruf.contohKata);
+        ref.read(audioServiceProvider).playSound(SoundType.tap);
+        ref.read(ttsServiceProvider).speak(huruf.contohKata);
       },
       child: Container(
         width: context.sw(200),
@@ -494,7 +450,7 @@ class _ContohCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(context.sw(20)),
           boxShadow: [
             BoxShadow(
-              color: AppColors.membacaColor.withOpacity(0.2),
+              color: AppColors.membacaColor.withValues(alpha: 0.2),
               blurRadius: 15,
               offset: const Offset(0, 6),
             ),
@@ -508,10 +464,13 @@ class _ContohCard extends StatelessWidget {
                     huruf.assetPath!,
                     width: context.sw(85),
                     height: context.sw(85),
+                    cacheWidth: 200,
                     fit: BoxFit.contain,
                   )
-                : Text(huruf.emoji,
-                    style: TextStyle(fontSize: context.sw(75))),
+                : Text(
+                    huruf.emoji,
+                    style: TextStyle(fontSize: context.sw(75)),
+                  ),
             SizedBox(height: context.sh(12)),
             Text(
               huruf.contohKata,
@@ -561,10 +520,10 @@ class _ArrowBtn extends StatelessWidget {
         margin: EdgeInsets.symmetric(horizontal: context.sw(12)),
         padding: EdgeInsets.all(context.sw(16)),
         decoration: BoxDecoration(
-          color: AppColors.membacaColor.withOpacity(0.15),
+          color: AppColors.membacaColor.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: AppColors.membacaColor.withOpacity(0.3),
+            color: AppColors.membacaColor.withValues(alpha: 0.3),
             width: 2,
           ),
         ),
@@ -594,48 +553,49 @@ class _KataView extends StatelessWidget {
           offset: Offset(0, context.sh(-20)),
           child: Column(
             children: [
-            (kata.assetPath != null
-                ? Image.asset(
-                    kata.assetPath!,
-                    width: context.sw(70),
-                    height: context.sw(70),
-                    fit: BoxFit.contain,
-                  )
-                : Text(
-                    kata.emoji,
-                    style: TextStyle(fontSize: context.sw(48)),
-                  )).animate(key: ValueKey(state.currentIndex)).scale(
-                  begin: const Offset(0, 0),
-                  end: const Offset(1, 1),
-                  curve: Curves.elasticOut,
+              (kata.assetPath != null
+                      ? Image.asset(
+                          kata.assetPath!,
+                          width: context.sw(70),
+                          height: context.sw(70),
+                          cacheWidth: 160,
+                          fit: BoxFit.contain,
+                        )
+                      : Text(
+                          kata.emoji,
+                          style: TextStyle(fontSize: context.sw(48)),
+                        ))
+                  .animate(key: ValueKey(state.currentIndex))
+                  .scale(
+                    begin: const Offset(0, 0),
+                    end: const Offset(1, 1),
+                    curve: Curves.elasticOut,
+                  ),
+              SizedBox(height: context.sh(10)),
+              Text(
+                'Susun suku kata berikut!',
+                style: GoogleFonts.nunito(
+                  fontSize: context.fs(16),
+                  color: AppColors.textMedium,
+                  fontWeight: FontWeight.w700,
                 ),
-            SizedBox(height: context.sh(10)),
-            Text(
-              'Susun suku kata berikut!',
-              style: GoogleFonts.nunito(
-                fontSize: context.fs(16),
-                color: AppColors.textMedium,
-                fontWeight: FontWeight.w700,
               ),
-            ),
-            SizedBox(height: context.sh(16)),
-            Expanded(
-              child: MembacaGameWidget(
-                correctSequence: kata.sukuKata,
-                shuffledPieces: state.shuffledSukuKata,
-                currentIndex: state.currentIndex,
-                audioService: ProviderScope.containerOf(context, listen: false).read(audioServiceProvider),
-                onAnswerSubmitted: (isCorrect) {
-                  ref.read(membacaProvider.notifier).submitAnswer(isCorrect);
-                },
+              SizedBox(height: context.sh(16)),
+              Expanded(
+                child: MembacaGameWidget(
+                  correctSequence: kata.sukuKata,
+                  shuffledPieces: state.shuffledSukuKata,
+                  currentIndex: state.currentIndex,
+                  audioService: ref.read(audioServiceProvider),
+                  onAnswerSubmitted: (isCorrect) {
+                    ref.read(membacaProvider.notifier).submitAnswer(isCorrect);
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
-        
 
-          
         // Dot progress
         Positioned(
           bottom: context.sh(12),
@@ -653,7 +613,7 @@ class _KataView extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: i == state.currentIndex
                       ? AppColors.membacaColor
-                      : AppColors.membacaColor.withOpacity(0.3),
+                      : AppColors.membacaColor.withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
@@ -681,57 +641,65 @@ class _KalimatView extends StatelessWidget {
           offset: Offset(0, context.sh(-20)),
           child: Column(
             children: [
-            (kalimat.assetPath != null
-                ? Image.asset(
-                    kalimat.assetPath!,
-                    width: context.sw(70),
-                    height: context.sw(70),
-                    fit: BoxFit.contain,
-                  )
-                : Text(
-                    kalimat.emoji,
-                    style: TextStyle(fontSize: context.sw(48)),
-                  )).animate(key: ValueKey(state.currentIndex)).scale(
-                  begin: const Offset(0, 0),
-                  end: const Offset(1, 1),
-                  curve: Curves.elasticOut,
-                ),
-            SizedBox(height: context.sh(6)),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  'Susun kata menjadi kalimat!',
-                  style: GoogleFonts.nunito(
-                    fontSize: context.fs(16),
-                    color: AppColors.textMedium,
-                    fontWeight: FontWeight.w700,
+              (kalimat.assetPath != null
+                      ? Image.asset(
+                          kalimat.assetPath!,
+                          width: context.sw(70),
+                          height: context.sw(70),
+                          cacheWidth: 160,
+                          fit: BoxFit.contain,
+                        )
+                      : Text(
+                          kalimat.emoji,
+                          style: TextStyle(fontSize: context.sw(48)),
+                        ))
+                  .animate(key: ValueKey(state.currentIndex))
+                  .scale(
+                    begin: const Offset(0, 0),
+                    end: const Offset(1, 1),
+                    curve: Curves.elasticOut,
                   ),
-                ),
-                IconButton(
-                  icon: Icon(Icons.volume_up_rounded, color: AppColors.membacaColor),
-                  onPressed: () {
-                    ProviderScope.containerOf(context, listen: false).read(ttsServiceProvider).speak(kalimat.kalimatUtuh);
+              SizedBox(height: context.sh(6)),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'Susun kata menjadi kalimat!',
+                    style: GoogleFonts.nunito(
+                      fontSize: context.fs(16),
+                      color: AppColors.textMedium,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(
+                      Icons.volume_up_rounded,
+                      color: AppColors.membacaColor,
+                    ),
+                    onPressed: () {
+                      ref
+                          .read(ttsServiceProvider)
+                          .speak(kalimat.kalimatUtuh);
+                    },
+                  ),
+                ],
+              ),
+              SizedBox(height: context.sh(10)),
+              Expanded(
+                child: MembacaGameWidget(
+                  correctSequence: kalimat.potonganKata,
+                  shuffledPieces: state.shuffledSukuKata,
+                  currentIndex: state.currentIndex,
+                  audioService: ref.read(audioServiceProvider),
+                  onAnswerSubmitted: (isCorrect) {
+                    ref.read(membacaProvider.notifier).submitAnswer(isCorrect);
                   },
                 ),
-              ],
-            ),
-            SizedBox(height: context.sh(10)),
-            Expanded(
-              child: MembacaGameWidget(
-                correctSequence: kalimat.potonganKata,
-                shuffledPieces: state.shuffledSukuKata,
-                currentIndex: state.currentIndex,
-                audioService: ProviderScope.containerOf(context, listen: false).read(audioServiceProvider),
-                onAnswerSubmitted: (isCorrect) {
-                  ref.read(membacaProvider.notifier).submitAnswer(isCorrect);
-                },
               ),
-            ),
             ],
           ),
         ),
-          
+
         Positioned(
           bottom: context.sh(12),
           left: 0,
@@ -748,7 +716,7 @@ class _KalimatView extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: i == state.currentIndex
                       ? AppColors.membacaColor
-                      : AppColors.membacaColor.withOpacity(0.3),
+                      : AppColors.membacaColor.withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),

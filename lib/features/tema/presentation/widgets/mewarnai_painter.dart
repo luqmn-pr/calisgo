@@ -1,5 +1,7 @@
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../../data/tumbuhan_model.dart';
+import 'coloring_region_helper.dart';
 
 /// Data model untuk setiap goresan kuas mewarnai anak
 class ColoringStroke {
@@ -7,12 +9,14 @@ class ColoringStroke {
   final Color color;
   final double strokeWidth;
   final bool isEraser;
+  final int? regionId; // ID rongga tertutup yang mengunci goresan ini
 
   const ColoringStroke({
     required this.points,
     required this.color,
     required this.strokeWidth,
     this.isEraser = false,
+    this.regionId,
   });
 }
 
@@ -22,6 +26,8 @@ class ColoringStroke {
 /// Arsitektur Layering:
 /// 1. Layer Dasar: Kertas Kanvas Putih Bersih
 /// 2. Layer Tengah: Goresan Kuas Mewarnai Bebas Anak (Freehand Strokes)
+///    - Dilengkapi Smart In-Line Boundary Masking: Kuas otomatis terpotong rapi
+///      di dalam rongga tertutup yang disentuh anak (BlendMode.dstIn).
 /// 3. Layer Atas: Garis Tepi Hitam / Siluet Kartun (Crisp Cartoon Line Art)
 ///    Garis tepi digambar di atas goresan sehingga gambar anak selalu terlihat
 ///    rapi dan indah seperti buku mewarnai sungguhan!
@@ -33,6 +39,9 @@ class MewarnaiPainter extends CustomPainter {
   final Color activeColor;
   final double activeBrushWidth;
   final bool isEraser;
+  final ui.Image? coloringImage;
+  final ColoringRegionHelper? regionHelper;
+  final int? activeRegionId;
 
   MewarnaiPainter({
     required this.plant,
@@ -41,7 +50,39 @@ class MewarnaiPainter extends CustomPainter {
     required this.activeColor,
     required this.activeBrushWidth,
     required this.isEraser,
+    this.coloringImage,
+    this.regionHelper,
+    this.activeRegionId,
   });
+
+  /// Helper statis untuk menghitung posisi & ukuran persegi panjang gambar di kanvas
+  static Rect computeDstRect(Size size, ui.Image? image) {
+    if (image == null) return Rect.fromLTWH(0, 0, size.width, size.height);
+    final imgW = image.width.toDouble();
+    final imgH = image.height.toDouble();
+    if (imgW <= 0 || imgH <= 0) return Rect.fromLTWH(0, 0, size.width, size.height);
+
+    const padding = 6.0;
+    final targetRect = Rect.fromLTWH(
+      padding,
+      padding,
+      size.width - (padding * 2),
+      size.height - (padding * 2),
+    );
+
+    final fittedSizes =
+        applyBoxFit(BoxFit.contain, Size(imgW, imgH), targetRect.size);
+    final raw = Alignment.center.inscribe(
+      fittedSizes.destination,
+      targetRect,
+    );
+    return Rect.fromLTRB(
+      raw.left.roundToDouble(),
+      raw.top.roundToDouble(),
+      raw.right.roundToDouble(),
+      raw.bottom.roundToDouble(),
+    );
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -59,55 +100,198 @@ class MewarnaiPainter extends CustomPainter {
       borderPaint,
     );
 
-    // ─── 2. Goresan Kuas Mewarnai Bebas Anak ──────────────────────────────
-    final brushPaint = Paint()
+    // ─── 2. Goresan Kuas Mewarnai Bebas Anak (Dengan Smart In-Line Masking) ──
+    final dstRect = computeDstRect(size, coloringImage);
+
+    if (regionHelper != null && coloringImage != null) {
+      _paintMaskedStrokes(canvas, dstRect);
+    } else {
+      _paintFreehandStrokes(canvas);
+    }
+
+    // ─── 3. Garis Tepi Line Art Kartun Tebal di Atas Warna ─────────────────
+    final hasColoringAsset =
+        plant.coloringAssetPath != null && plant.coloringAssetPath!.isNotEmpty;
+
+    if (hasColoringAsset) {
+      if (coloringImage != null) {
+        _paintColoringImage(canvas, size, dstRect);
+      }
+    } else {
+      _paintObjectLineArt(canvas, size);
+    }
+  }
+
+  /// Gambar goresan dengan Smart Boundary Masking per-rongga tertutup
+  void _paintMaskedStrokes(Canvas canvas, Rect dstRect) {
+    final helper = regionHelper!;
+    final strokesByRegion = <int, List<ColoringStroke>>{};
+    final unmaskedStrokes = <ColoringStroke>[];
+
+    for (final s in strokes) {
+      if (s.regionId != null && s.regionId! > 0) {
+        strokesByRegion.putIfAbsent(s.regionId!, () => []).add(s);
+      } else {
+        unmaskedStrokes.add(s);
+      }
+    }
+
+    // Gambar goresan yang tidak terikat region (jika ada)
+    for (final s in unmaskedStrokes) {
+      _drawSingleStroke(canvas, s);
+    }
+
+    // Gambar goresan per-region dengan Skia layer masking (BlendMode.dstIn)
+    for (final entry in strokesByRegion.entries) {
+      final regionId = entry.key;
+      final regionStrokes = entry.value;
+      final isCurrentActive =
+          (activeRegionId == regionId && currentStroke.isNotEmpty);
+
+      final mask = helper.getMask(regionId);
+      if (mask != null) {
+        canvas.saveLayer(dstRect, Paint());
+        canvas.clipRect(dstRect);
+        for (final s in regionStrokes) {
+          _drawSingleStroke(canvas, s);
+        }
+        if (isCurrentActive) {
+          _drawPoints(
+            canvas,
+            currentStroke,
+            isEraser ? Colors.white : activeColor,
+            activeBrushWidth,
+          );
+        }
+        final maskPaint = Paint()
+          ..blendMode = BlendMode.dstIn
+          ..filterQuality = FilterQuality.medium;
+        canvas.drawImageRect(
+          mask,
+          Rect.fromLTWH(0, 0, mask.width.toDouble(), mask.height.toDouble()),
+          dstRect,
+          maskPaint,
+        );
+        canvas.restore();
+      } else {
+        for (final s in regionStrokes) {
+          _drawSingleStroke(canvas, s);
+        }
+        if (isCurrentActive) {
+          _drawPoints(
+            canvas,
+            currentStroke,
+            isEraser ? Colors.white : activeColor,
+            activeBrushWidth,
+          );
+        }
+      }
+    }
+
+    // Jika goresan saat ini berada di region baru yang belum pernah memiliki goresan sebelumnya
+    if (activeRegionId != null &&
+        !strokesByRegion.containsKey(activeRegionId) &&
+        currentStroke.isNotEmpty) {
+      final mask = helper.getMask(activeRegionId!);
+      if (mask != null) {
+        canvas.saveLayer(dstRect, Paint());
+        canvas.clipRect(dstRect);
+        _drawPoints(
+          canvas,
+          currentStroke,
+          isEraser ? Colors.white : activeColor,
+          activeBrushWidth,
+        );
+        final maskPaint = Paint()
+          ..blendMode = BlendMode.dstIn
+          ..filterQuality = FilterQuality.medium;
+        canvas.drawImageRect(
+          mask,
+          Rect.fromLTWH(0, 0, mask.width.toDouble(), mask.height.toDouble()),
+          dstRect,
+          maskPaint,
+        );
+        canvas.restore();
+      } else {
+        _drawPoints(
+          canvas,
+          currentStroke,
+          isEraser ? Colors.white : activeColor,
+          activeBrushWidth,
+        );
+      }
+    }
+  }
+
+  /// Gambar goresan bebas standar tanpa masking (fallback jika helper belum aktif)
+  void _paintFreehandStrokes(Canvas canvas) {
+    for (final stroke in strokes) {
+      _drawSingleStroke(canvas, stroke);
+    }
+    if (currentStroke.isNotEmpty) {
+      _drawPoints(
+        canvas,
+        currentStroke,
+        isEraser ? Colors.white : activeColor,
+        activeBrushWidth,
+      );
+    }
+  }
+
+  void _drawSingleStroke(Canvas canvas, ColoringStroke stroke) {
+    _drawPoints(
+      canvas,
+      stroke.points,
+      stroke.isEraser ? Colors.white : stroke.color,
+      stroke.strokeWidth,
+    );
+  }
+
+  void _drawPoints(
+    Canvas canvas,
+    List<Offset> points,
+    Color color,
+    double strokeWidth,
+  ) {
+    if (points.isEmpty) return;
+
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..style = PaintingStyle.stroke;
 
-    for (final stroke in strokes) {
-      brushPaint.color = stroke.isEraser ? Colors.white : stroke.color;
-      brushPaint.strokeWidth = stroke.strokeWidth;
-
-      if (stroke.points.length > 1) {
-        final path = Path();
-        path.moveTo(stroke.points.first.dx, stroke.points.first.dy);
-        for (int i = 1; i < stroke.points.length; i++) {
-          path.lineTo(stroke.points[i].dx, stroke.points[i].dy);
-        }
-        canvas.drawPath(path, brushPaint);
-      } else if (stroke.points.length == 1) {
-        canvas.drawCircle(
-          stroke.points.first,
-          stroke.strokeWidth / 2,
-          Paint()..color = stroke.isEraser ? Colors.white : stroke.color,
-        );
+    if (points.length > 1) {
+      final path = Path();
+      path.moveTo(points.first.dx, points.first.dy);
+      for (int i = 1; i < points.length; i++) {
+        path.lineTo(points[i].dx, points[i].dy);
       }
+      canvas.drawPath(path, paint);
+    } else if (points.length == 1) {
+      canvas.drawCircle(
+        points.first,
+        strokeWidth / 2,
+        Paint()..color = color,
+      );
     }
+  }
 
-    // Goresan aktif yang sedang ditarik jari anak saat ini
-    if (currentStroke.isNotEmpty) {
-      brushPaint.color = isEraser ? Colors.white : activeColor;
-      brushPaint.strokeWidth = activeBrushWidth;
+  void _paintColoringImage(Canvas canvas, Size size, [Rect? precomputedDstRect]) {
+    final image = coloringImage;
+    if (image == null) return;
+    final imgW = image.width.toDouble();
+    final imgH = image.height.toDouble();
+    if (imgW <= 0 || imgH <= 0) return;
 
-      if (currentStroke.length > 1) {
-        final path = Path();
-        path.moveTo(currentStroke.first.dx, currentStroke.first.dy);
-        for (int i = 1; i < currentStroke.length; i++) {
-          path.lineTo(currentStroke[i].dx, currentStroke[i].dy);
-        }
-        canvas.drawPath(path, brushPaint);
-      } else if (currentStroke.length == 1) {
-        canvas.drawCircle(
-          currentStroke.first,
-          activeBrushWidth / 2,
-          Paint()..color = isEraser ? Colors.white : activeColor,
-        );
-      }
-    }
+    final dstRect = precomputedDstRect ?? computeDstRect(size, image);
+    final srcRect = Rect.fromLTWH(0, 0, imgW, imgH);
+    final paint = Paint()
+      ..filterQuality = FilterQuality.high
+      ..isAntiAlias = true;
 
-    // ─── 3. Garis Tepi Line Art Kartun Tebal di Atas Warna ─────────────────
-    _paintObjectLineArt(canvas, size);
+    canvas.drawImageRect(image, srcRect, dstRect, paint);
   }
 
   void _paintObjectLineArt(Canvas canvas, Size size) {
@@ -443,7 +627,7 @@ class MewarnaiPainter extends CustomPainter {
     canvas.drawLine(Offset(w * 0.64, h * 0.57), Offset(w * 0.78, h * 0.60), detail);
   }
 
-  // ─── G. Line Art: Tema Lingkunganku (Rumah / Sekolah) ───────────────────
+  // ─── G. Line Art: Tema Lingkunganku (Benda Kelas) ──────────────────────
   void _paintLingkunganLineArt(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
@@ -460,33 +644,101 @@ class MewarnaiPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5;
 
-    // Atap Segitiga Rumah
-    final atap = Path()
-      ..moveTo(w * 0.50, h * 0.16)
-      ..lineTo(w * 0.18, h * 0.48)
-      ..lineTo(w * 0.82, h * 0.48)
-      ..close();
-    canvas.drawPath(atap, outline);
-
-    // Dinding Kotak Rumah
-    final dinding = Rect.fromLTRB(w * 0.24, h * 0.48, w * 0.76, h * 0.88);
-    canvas.drawRect(dinding, outline);
-
-    // Pintu
-    final pintu = Rect.fromLTRB(w * 0.43, h * 0.62, w * 0.57, h * 0.88);
-    canvas.drawRect(pintu, outline);
-    canvas.drawCircle(Offset(w * 0.54, h * 0.75), 3.0, outline);
-
-    // Jendela Kiri & Kanan
-    final jKiri = Rect.fromLTRB(w * 0.28, h * 0.56, w * 0.38, h * 0.70);
-    final jKanan = Rect.fromLTRB(w * 0.62, h * 0.56, w * 0.72, h * 0.70);
-    canvas.drawRect(jKiri, outline);
-    canvas.drawRect(jKanan, outline);
-    // Palang jendela
-    canvas.drawLine(Offset(w * 0.33, h * 0.56), Offset(w * 0.33, h * 0.70), detail);
-    canvas.drawLine(Offset(w * 0.28, h * 0.63), Offset(w * 0.38, h * 0.63), detail);
-    canvas.drawLine(Offset(w * 0.67, h * 0.56), Offset(w * 0.67, h * 0.70), detail);
-    canvas.drawLine(Offset(w * 0.62, h * 0.63), Offset(w * 0.72, h * 0.63), detail);
+    if (plant.id.contains('meja')) {
+      // Meja Belajar Fallback
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTRB(w * 0.15, h * 0.35, w * 0.85, h * 0.48), const Radius.circular(16)),
+        outline,
+      );
+      // Kaki Meja
+      canvas.drawLine(Offset(w * 0.22, h * 0.48), Offset(w * 0.20, h * 0.85), outline);
+      canvas.drawLine(Offset(w * 0.28, h * 0.48), Offset(w * 0.26, h * 0.85), outline);
+      canvas.drawLine(Offset(w * 0.72, h * 0.48), Offset(w * 0.74, h * 0.85), outline);
+      canvas.drawLine(Offset(w * 0.78, h * 0.48), Offset(w * 0.80, h * 0.85), outline);
+      // Palang penguat
+      canvas.drawLine(Offset(w * 0.24, h * 0.72), Offset(w * 0.76, h * 0.72), detail);
+    } else if (plant.id.contains('kursi')) {
+      // Kursi Belajar Fallback
+      // Sandaran
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTRB(w * 0.32, h * 0.18, w * 0.68, h * 0.42), const Radius.circular(16)),
+        outline,
+      );
+      // Tiang sandaran
+      canvas.drawLine(Offset(w * 0.35, h * 0.42), Offset(w * 0.35, h * 0.55), outline);
+      canvas.drawLine(Offset(w * 0.65, h * 0.42), Offset(w * 0.65, h * 0.55), outline);
+      // Dudukan
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTRB(w * 0.25, h * 0.55, w * 0.75, h * 0.65), const Radius.circular(14)),
+        outline,
+      );
+      // Kaki Kursi
+      canvas.drawLine(Offset(w * 0.30, h * 0.65), Offset(w * 0.28, h * 0.88), outline);
+      canvas.drawLine(Offset(w * 0.70, h * 0.65), Offset(w * 0.72, h * 0.88), outline);
+      canvas.drawLine(Offset(w * 0.30, h * 0.78), Offset(w * 0.70, h * 0.78), detail);
+    } else if (plant.id.contains('tas')) {
+      // Tas Ransel Fallback
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTRB(w * 0.26, h * 0.25, w * 0.74, h * 0.85), const Radius.circular(50)),
+        outline,
+      );
+      // Kantong depan
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTRB(w * 0.34, h * 0.52, w * 0.66, h * 0.80), const Radius.circular(24)),
+        outline,
+      );
+      // Pegangan atas
+      final handle = Path()
+        ..moveTo(w * 0.42, h * 0.25)
+        ..quadraticBezierTo(w * 0.50, h * 0.15, w * 0.58, h * 0.25);
+      canvas.drawPath(handle, outline);
+    } else if (plant.id.contains('buku')) {
+      // Buku Terbuka Fallback
+      final leftPage = Path()
+        ..moveTo(w * 0.50, h * 0.78)
+        ..quadraticBezierTo(w * 0.30, h * 0.74, w * 0.16, h * 0.78)
+        ..lineTo(w * 0.16, h * 0.32)
+        ..quadraticBezierTo(w * 0.30, h * 0.28, w * 0.50, h * 0.32)
+        ..close();
+      final rightPage = Path()
+        ..moveTo(w * 0.50, h * 0.78)
+        ..quadraticBezierTo(w * 0.70, h * 0.74, w * 0.84, h * 0.78)
+        ..lineTo(w * 0.84, h * 0.32)
+        ..quadraticBezierTo(w * 0.70, h * 0.28, w * 0.50, h * 0.32)
+        ..close();
+      canvas.drawPath(leftPage, outline);
+      canvas.drawPath(rightPage, outline);
+    } else if (plant.id.contains('pensil')) {
+      // Pensil Fallback
+      canvas.drawRect(Rect.fromLTRB(w * 0.42, h * 0.30, w * 0.58, h * 0.72), outline);
+      // Penghapus atas
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTRB(w * 0.42, h * 0.20, w * 0.58, h * 0.30), const Radius.circular(10)),
+        outline,
+      );
+      // Ujung kerucut
+      final tip = Path()
+        ..moveTo(w * 0.42, h * 0.72)
+        ..lineTo(w * 0.50, h * 0.88)
+        ..lineTo(w * 0.58, h * 0.72)
+        ..close();
+      canvas.drawPath(tip, outline);
+    } else {
+      // Papan Tulis Fallback
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTRB(w * 0.18, h * 0.22, w * 0.82, h * 0.68), const Radius.circular(20)),
+        outline,
+      );
+      // Garis dalam papan
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTRB(w * 0.22, h * 0.26, w * 0.78, h * 0.64), const Radius.circular(12)),
+        detail,
+      );
+      // Kaki easel
+      canvas.drawLine(Offset(w * 0.28, h * 0.68), Offset(w * 0.22, h * 0.90), outline);
+      canvas.drawLine(Offset(w * 0.72, h * 0.68), Offset(w * 0.78, h * 0.90), outline);
+      canvas.drawLine(Offset(w * 0.25, h * 0.80), Offset(w * 0.75, h * 0.80), detail);
+    }
   }
 
   // ─── H. Fallback Emblem Kartun ──────────────────────────────────────────

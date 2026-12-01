@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 
 class TtsService {
   late FlutterTts _flutterTts;
+  bool _isInBackground = false;
 
   TtsService() {
     _flutterTts = FlutterTts();
@@ -20,7 +21,15 @@ class TtsService {
     }
   }
 
+  void setBackground(bool inBackground) {
+    _isInBackground = inBackground;
+    if (inBackground) {
+      stop();
+    }
+  }
+
   Future<void> speak(String text) async {
+    if (_isInBackground) return;
     try {
       await _flutterTts.speak(text);
     } catch (e) {

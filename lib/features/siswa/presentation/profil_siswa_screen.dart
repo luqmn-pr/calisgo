@@ -10,6 +10,7 @@ import '../../../core/utils/app_sizes.dart';
 import '../../tema/data/tema_data_repository.dart';
 import '../data/siswa_model.dart';
 import '../domain/siswa_provider.dart';
+import 'widgets/siswa_form_dialog.dart';
 
 /// Halaman Buku Prestasi & Profil Siswa TK (Landscape Smartboard)
 class ProfilSiswaScreen extends ConsumerStatefulWidget {
@@ -22,19 +23,37 @@ class ProfilSiswaScreen extends ConsumerStatefulWidget {
 class _ProfilSiswaScreenState extends ConsumerState<ProfilSiswaScreen> {
   String? _selectedSiswaId;
 
+  SiswaModel? _resolveSelectedSiswa(List<SiswaModel> daftar, String? activeId) {
+    if (daftar.isEmpty) {
+      _selectedSiswaId = null;
+      return null;
+    }
+
+    if (_selectedSiswaId != null) {
+      for (final s in daftar) {
+        if (s.id == _selectedSiswaId) return s;
+      }
+    }
+
+    if (activeId != null) {
+      for (final s in daftar) {
+        if (s.id == activeId) {
+          _selectedSiswaId = s.id;
+          return s;
+        }
+      }
+    }
+
+    _selectedSiswaId = daftar.first.id;
+    return daftar.first;
+  }
+
   @override
   Widget build(BuildContext context) {
     final siswaState = ref.watch(siswaProvider);
     final daftar = siswaState.daftarSiswa;
-
-    // Default pilih siswa pertama jika belum memilih
     final activeId = siswaState.activeSiswaId;
-    _selectedSiswaId ??= activeId ?? (daftar.isNotEmpty ? daftar.first.id : null);
-
-    final selectedSiswa = daftar.firstWhere(
-      (s) => s.id == _selectedSiswaId,
-      orElse: () => daftar.isNotEmpty ? daftar.first : SiswaModel.defaultStudents.first,
-    );
+    final selectedSiswa = _resolveSelectedSiswa(daftar, activeId);
 
     return Scaffold(
       body: Stack(
@@ -72,18 +91,23 @@ class _ProfilSiswaScreenState extends ConsumerState<ProfilSiswaScreen> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // Kolom Kiri: Daftar 10 Siswa
+                        // Kolom Kiri: Daftar Siswa & Tombol Tambah
                         Expanded(
                           flex: 42,
-                          child: _buildDaftarSiswaPanel(daftar, selectedSiswa.id),
+                          child: _buildDaftarSiswaPanel(
+                            daftar,
+                            selectedSiswa?.id,
+                          ),
                         ),
 
                         SizedBox(width: context.sw(12)),
 
-                        // Kolom Kanan: Lembar Detail Prestasi Murid
+                        // Kolom Kanan: Lembar Detail Prestasi Murid / Empty State
                         Expanded(
                           flex: 58,
-                          child: _buildDetailSiswaPanel(selectedSiswa, activeId),
+                          child: selectedSiswa == null
+                              ? _buildEmptyDetailPanel()
+                              : _buildDetailSiswaPanel(selectedSiswa, activeId),
                         ),
                       ],
                     ),
@@ -129,26 +153,70 @@ class _ProfilSiswaScreenState extends ConsumerState<ProfilSiswaScreen> {
         SizedBox(width: context.sw(12)),
 
         // Judul Halaman
-        Flexible(
-          child: Text(
-            '📋 Buku Prestasi & Profil Siswa TK',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.nunito(
-              fontSize: context.fs(18),
-              fontWeight: FontWeight.w900,
-              color: AppColors.textDark,
-            ),
+        Expanded(
+          child: Row(
+            children: [
+              Icon(
+                Icons.assignment_ind_rounded,
+                color: const Color(0xFF1E88E5),
+                size: context.fs(20),
+              ),
+              SizedBox(width: context.sw(6)),
+              Expanded(
+                child: Text(
+                  'Buku Prestasi & Profil Siswa TK',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.fredoka(
+                    fontSize: context.fs(16.5),
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textDark,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
 
-        const Spacer(),
+        SizedBox(width: context.sw(8)),
+
+        // Tombol Hapus Semua (jika ada murid)
+        if (state.daftarSiswa.isNotEmpty) ...[
+          OutlinedButton.icon(
+            onPressed: _showConfirmHapusSemuaDialog,
+            icon: const Icon(
+              Icons.delete_sweep_rounded,
+              color: Color(0xFFD32F2F),
+              size: 16,
+            ),
+            label: Text(
+              'Hapus Semua',
+              style: GoogleFonts.nunito(
+                fontSize: context.fs(10.5),
+                fontWeight: FontWeight.w800,
+                color: const Color(0xFFD32F2F),
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              backgroundColor: Colors.white,
+              side: const BorderSide(color: Color(0xFFEF9A9A), width: 1.5),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              padding: EdgeInsets.symmetric(
+                horizontal: context.sw(9),
+                vertical: context.sh(5),
+              ),
+            ),
+          ),
+          SizedBox(width: context.sw(6)),
+        ],
 
         // Total Bintang Seluruh Kelas
         Container(
           padding: EdgeInsets.symmetric(
-            horizontal: context.sw(14),
-            vertical: context.sh(6),
+            horizontal: context.sw(11),
+            vertical: context.sh(5),
           ),
           decoration: BoxDecoration(
             color: Colors.white,
@@ -163,13 +231,14 @@ class _ProfilSiswaScreenState extends ConsumerState<ProfilSiswaScreen> {
             ],
           ),
           child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.stars_rounded, color: Color(0xFFFFB300), size: 20),
-              SizedBox(width: context.sw(6)),
+              const Icon(Icons.stars_rounded, color: Color(0xFFFFB300), size: 18),
+              SizedBox(width: context.sw(5)),
               Text(
-                'Total Bintang Kelas: ${state.totalBintangKelas} ⭐',
+                'Total Bintang Kelas: ${state.totalBintangKelas}',
                 style: GoogleFonts.nunito(
-                  fontSize: context.fs(12),
+                  fontSize: context.fs(11.5),
                   fontWeight: FontWeight.w900,
                   color: const Color(0xFFE65100),
                 ),
@@ -181,8 +250,8 @@ class _ProfilSiswaScreenState extends ConsumerState<ProfilSiswaScreen> {
     );
   }
 
-  // ─── Widget: Panel Kiri (Daftar 10 Siswa) ──────────────────────────
-  Widget _buildDaftarSiswaPanel(List<SiswaModel> daftar, String currentSelectedId) {
+  // ─── Widget: Panel Kiri (Daftar Siswa & Tambah) ───────────────────
+  Widget _buildDaftarSiswaPanel(List<SiswaModel> daftar, String? currentSelectedId) {
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: context.sw(12),
@@ -204,14 +273,45 @@ class _ProfilSiswaScreenState extends ConsumerState<ProfilSiswaScreen> {
         children: [
           Row(
             children: [
-              const Text('🧒', style: TextStyle(fontSize: 16)),
+              Icon(
+                Icons.child_care_rounded,
+                size: context.fs(18),
+                color: const Color(0xFF2E7D32),
+              ),
               SizedBox(width: context.sw(6)),
-              Text(
-                'Daftar Murid Kelas (${daftar.length} Anak)',
-                style: GoogleFonts.nunito(
-                  fontSize: context.fs(13),
-                  fontWeight: FontWeight.w900,
-                  color: const Color(0xFF2E7D32),
+              Expanded(
+                child: Text(
+                  'Daftar Murid (${daftar.length})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.nunito(
+                    fontSize: context.fs(13),
+                    fontWeight: FontWeight.w900,
+                    color: const Color(0xFF2E7D32),
+                  ),
+                ),
+              ),
+              ElevatedButton.icon(
+                onPressed: _showTambahMuridDialog,
+                icon: const Icon(Icons.person_add_rounded, size: 15),
+                label: Text(
+                  'Tambah',
+                  style: GoogleFonts.nunito(
+                    fontSize: context.fs(11),
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0288D1),
+                  foregroundColor: Colors.white,
+                  elevation: 1,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: context.sw(10),
+                    vertical: context.sh(5),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
               ),
             ],
@@ -219,9 +319,44 @@ class _ProfilSiswaScreenState extends ConsumerState<ProfilSiswaScreen> {
 
           SizedBox(height: context.sh(8)),
 
-          // Grid Daftar Siswa
+          // Daftar Siswa atau Empty State
           Expanded(
-            child: ListView.separated(
+            child: daftar.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: context.sw(10)),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.person_outline_rounded,
+                            size: context.fs(40),
+                            color: Colors.grey.shade400,
+                          ),
+                          SizedBox(height: context.sh(6)),
+                          Text(
+                            'Belum ada murid',
+                            style: GoogleFonts.nunito(
+                              fontSize: context.fs(13),
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.textDark,
+                            ),
+                          ),
+                          SizedBox(height: context.sh(2)),
+                          Text(
+                            'Tekan Tambah untuk mendaftarkan murid.',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.nunito(
+                              fontSize: context.fs(10.5),
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textMedium,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : ListView.separated(
               itemCount: daftar.length,
               separatorBuilder: (ctx, idx) => SizedBox(height: context.sh(6)),
               itemBuilder: (context, i) {
@@ -284,13 +419,26 @@ class _ProfilSiswaScreenState extends ConsumerState<ProfilSiswaScreen> {
                                 ),
                               ),
                               if (isActiveInGame)
-                                Text(
-                                  '🟢 Sedang giliran main',
-                                  style: GoogleFonts.nunito(
-                                    fontSize: context.fs(9),
-                                    fontWeight: FontWeight.w700,
-                                    color: const Color(0xFF2E7D32),
-                                  ),
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: context.sw(7),
+                                      height: context.sw(7),
+                                      decoration: const BoxDecoration(
+                                        color: Color(0xFF4CAF50),
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    SizedBox(width: context.sw(4)),
+                                    Text(
+                                      'Sedang giliran main',
+                                      style: GoogleFonts.nunito(
+                                        fontSize: context.fs(9),
+                                        fontWeight: FontWeight.w700,
+                                        color: const Color(0xFF2E7D32),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                             ],
                           ),
@@ -334,6 +482,91 @@ class _ProfilSiswaScreenState extends ConsumerState<ProfilSiswaScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  // ─── Widget: Panel Kanan Saat Data Murid Kosong ───────────────────
+  Widget _buildEmptyDetailPanel() {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: context.sw(24),
+        vertical: context.sh(18),
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.07),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Center(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: EdgeInsets.all(context.sw(18)),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFE1F5FE),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.group_add_rounded,
+                  size: context.fs(46),
+                  color: const Color(0xFF0288D1),
+                ),
+              ),
+              SizedBox(height: context.sh(12)),
+              Text(
+                'Data Murid Masih Kosong',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.fredoka(
+                  fontSize: context.fs(20),
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textDark,
+                ),
+              ),
+              SizedBox(height: context.sh(4)),
+              Text(
+                'Tambahkan profil murid terlebih dahulu agar perolehan bintang dan lencana materi anak tersimpan rapi.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.nunito(
+                  fontSize: context.fs(12),
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textMedium,
+                ),
+              ),
+              SizedBox(height: context.sh(14)),
+              ElevatedButton.icon(
+                onPressed: _showTambahMuridDialog,
+                icon: const Icon(Icons.person_add_rounded, size: 20),
+                label: Text(
+                  'Tambah Murid Pertama',
+                  style: GoogleFonts.nunito(
+                    fontSize: context.fs(13),
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF4CAF50),
+                  foregroundColor: Colors.white,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: context.sw(18),
+                    vertical: context.sh(10),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -384,37 +617,41 @@ class _ProfilSiswaScreenState extends ConsumerState<ProfilSiswaScreen> {
 
               SizedBox(width: context.sw(14)),
 
-              // Info Nama & Edit
+              // Info Nama + Aksi Edit & Hapus
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       siswa.nama,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.nunito(
                         fontSize: context.fs(18),
                         fontWeight: FontWeight.w900,
                         color: AppColors.textDark,
                       ),
                     ),
-                    SizedBox(height: context.sh(2)),
-                    GestureDetector(
-                      onTap: () => _showEditNamaDialog(siswa),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.edit_rounded, size: 14, color: Color(0xFF0288D1)),
-                          SizedBox(width: context.sw(3)),
-                          Text(
-                            'Ubah Nama Murid',
-                            style: GoogleFonts.nunito(
-                              fontSize: context.fs(11),
-                              fontWeight: FontWeight.w800,
-                              color: const Color(0xFF0288D1),
-                            ),
-                          ),
-                        ],
-                      ),
+                    SizedBox(height: context.sh(4)),
+                    Wrap(
+                      spacing: context.sw(8),
+                      runSpacing: context.sh(4),
+                      children: [
+                        _DetailActionChip(
+                          icon: Icons.edit_rounded,
+                          label: 'Edit Profil',
+                          color: const Color(0xFF0288D1),
+                          bgColor: const Color(0xFFE1F5FE),
+                          onTap: () => _showEditMuridDialog(siswa),
+                        ),
+                        _DetailActionChip(
+                          icon: Icons.delete_outline_rounded,
+                          label: 'Hapus',
+                          color: const Color(0xFFD32F2F),
+                          bgColor: const Color(0xFFFFEBEE),
+                          onTap: () => _showConfirmHapusSiswaDialog(siswa),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -429,7 +666,7 @@ class _ProfilSiswaScreenState extends ConsumerState<ProfilSiswaScreen> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(
-                          '${siswa.nama} terpilih sebagai pemain aktif! 🌟',
+                          '${siswa.nama} terpilih sebagai pemain aktif!',
                           style: GoogleFonts.nunito(fontWeight: FontWeight.w800),
                         ),
                         backgroundColor: const Color(0xFF4CAF50),
@@ -466,7 +703,7 @@ class _ProfilSiswaScreenState extends ConsumerState<ProfilSiswaScreen> {
 
           SizedBox(height: context.sh(12)),
 
-          // Banner Total Bintang Siswa
+          // Banner Total Bintang Siswa + Reset Progres
           Container(
             width: double.infinity,
             padding: EdgeInsets.symmetric(
@@ -481,18 +718,52 @@ class _ProfilSiswaScreenState extends ConsumerState<ProfilSiswaScreen> {
               border: Border.all(color: const Color(0xFFFFB300), width: 1.5),
             ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.workspace_premium_rounded, color: Color(0xFFE65100), size: 28),
+                const Icon(
+                  Icons.workspace_premium_rounded,
+                  color: Color(0xFFE65100),
+                  size: 26,
+                ),
                 SizedBox(width: context.sw(8)),
-                Text(
-                  '${siswa.totalBintang} Bintang Prestasi Terkumpul!',
-                  style: GoogleFonts.nunito(
-                    fontSize: context.fs(15),
-                    fontWeight: FontWeight.w900,
-                    color: const Color(0xFFE65100),
+                Expanded(
+                  child: Text(
+                    '${siswa.totalBintang} Bintang Prestasi Terkumpul!',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.nunito(
+                      fontSize: context.fs(14),
+                      fontWeight: FontWeight.w900,
+                      color: const Color(0xFFE65100),
+                    ),
                   ),
                 ),
+                if (siswa.totalBintang > 0 || siswa.completedItems.isNotEmpty)
+                  TextButton.icon(
+                    onPressed: () => _showConfirmResetProgresDialog(siswa),
+                    icon: const Icon(
+                      Icons.restart_alt_rounded,
+                      size: 16,
+                      color: Color(0xFFE65100),
+                    ),
+                    label: Text(
+                      'Reset Bintang',
+                      style: GoogleFonts.nunito(
+                        fontSize: context.fs(10.5),
+                        fontWeight: FontWeight.w900,
+                        color: const Color(0xFFE65100),
+                      ),
+                    ),
+                    style: TextButton.styleFrom(
+                      backgroundColor: Colors.white.withValues(alpha: 0.75),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: context.sw(8),
+                        vertical: context.sh(4),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -500,13 +771,23 @@ class _ProfilSiswaScreenState extends ConsumerState<ProfilSiswaScreen> {
           SizedBox(height: context.sh(12)),
 
           // Riwayat Lencana Materi
-          Text(
-            '🌟 Lencana Materi yang Selesai (${siswa.completedItems.length} Materi):',
-            style: GoogleFonts.nunito(
-              fontSize: context.fs(12),
-              fontWeight: FontWeight.w800,
-              color: const Color(0xFF2E7D32),
-            ),
+          Row(
+            children: [
+              Icon(
+                Icons.workspace_premium_rounded,
+                size: context.fs(16),
+                color: const Color(0xFF2E7D32),
+              ),
+              SizedBox(width: context.sw(4)),
+              Text(
+                'Lencana Materi yang Selesai (${siswa.completedItems.length} Materi):',
+                style: GoogleFonts.nunito(
+                  fontSize: context.fs(12),
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF2E7D32),
+                ),
+              ),
+            ],
           ),
 
           SizedBox(height: context.sh(6)),
@@ -517,7 +798,11 @@ class _ProfilSiswaScreenState extends ConsumerState<ProfilSiswaScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text('🌱', style: TextStyle(fontSize: 36)),
+                        Icon(
+                          Icons.eco_rounded,
+                          size: context.fs(36),
+                          color: const Color(0xFF66BB6A),
+                        ),
                         SizedBox(height: context.sh(4)),
                         Text(
                           'Belum ada materi yang selesai.\nAyo ajak ${siswa.nama} bermain game tematik!',
@@ -543,6 +828,8 @@ class _ProfilSiswaScreenState extends ConsumerState<ProfilSiswaScreen> {
                       final itemId = siswa.completedItems[i];
                       final itemModel = TemaDataRepository.getItemById(itemId);
                       final stars = siswa.starsPerItem[itemId] ?? 1;
+                      final thumbPath =
+                          itemModel.itemAssetPath ?? itemModel.treeAssetPath;
 
                       return Container(
                         padding: EdgeInsets.symmetric(
@@ -559,10 +846,20 @@ class _ProfilSiswaScreenState extends ConsumerState<ProfilSiswaScreen> {
                         ),
                         child: Row(
                           children: [
-                            Text(
-                              itemModel.emoji,
-                              style: TextStyle(fontSize: context.fs(18)),
-                            ),
+                            if (thumbPath != null)
+                              Image.asset(
+                                thumbPath,
+                                width: context.sw(24),
+                                height: context.sw(24),
+                                cacheWidth: 96,
+                                fit: BoxFit.contain,
+                              )
+                            else
+                              Icon(
+                                Icons.check_circle_rounded,
+                                size: context.fs(18),
+                                color: const Color(0xFF2E7D32),
+                              ),
                             SizedBox(width: context.sw(6)),
                             Expanded(
                               child: Column(
@@ -579,13 +876,24 @@ class _ProfilSiswaScreenState extends ConsumerState<ProfilSiswaScreen> {
                                       color: const Color(0xFF1B5E20),
                                     ),
                                   ),
-                                  Text(
-                                    '+$stars Bintang ⭐',
-                                    style: GoogleFonts.nunito(
-                                      fontSize: context.fs(9),
-                                      fontWeight: FontWeight.w700,
-                                      color: const Color(0xFFE65100),
-                                    ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        '+$stars Bintang',
+                                        style: GoogleFonts.nunito(
+                                          fontSize: context.fs(9),
+                                          fontWeight: FontWeight.w700,
+                                          color: const Color(0xFFE65100),
+                                        ),
+                                      ),
+                                      SizedBox(width: context.sw(2)),
+                                      Icon(
+                                        Icons.star_rounded,
+                                        size: context.fs(10),
+                                        color: const Color(0xFFFFB300),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -601,58 +909,239 @@ class _ProfilSiswaScreenState extends ConsumerState<ProfilSiswaScreen> {
     );
   }
 
-  // ─── Dialog: Edit Nama Murid ──────────────────────────────────────
-  void _showEditNamaDialog(SiswaModel siswa) {
-    final textCtrl = TextEditingController(text: siswa.nama);
+  // ─── Dialog: Tambah Murid Baru (Create) ───────────────────────────
+  void _showTambahMuridDialog() {
+    ref.read(audioServiceProvider).playSound(SoundType.tap);
+    SiswaFormDialog.showCreate(
+      context,
+      onSubmit: (result) async {
+        final created = await ref.read(siswaProvider.notifier).tambahSiswa(
+              nama: result.nama,
+              avatar: result.avatar,
+              colorValue: result.colorValue,
+            );
+        if (created != null && mounted) {
+          setState(() => _selectedSiswaId = created.id);
+        }
+      },
+    );
+  }
 
-    showDialog(
+  // ─── Dialog: Edit Profil Murid (Update) ──────────────────────────
+  void _showEditMuridDialog(SiswaModel siswa) {
+    ref.read(audioServiceProvider).playSound(SoundType.tap);
+    SiswaFormDialog.showEdit(
+      context,
+      siswa: siswa,
+      onSubmit: (result) => ref.read(siswaProvider.notifier).updateProfilSiswa(
+            siswa.id,
+            namaBaru: result.nama,
+            avatarBaru: result.avatar,
+            colorBaru: result.colorValue,
+          ),
+    );
+  }
+
+  // ─── Dialog: Konfirmasi Hapus 1 Murid (Delete) ───────────────────
+  void _showConfirmHapusSiswaDialog(SiswaModel siswa) {
+    ref.read(audioServiceProvider).playSound(SoundType.tap);
+    showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            Text(siswa.avatar, style: const TextStyle(fontSize: 24)),
-            const SizedBox(width: 8),
-            Text(
-              'Ubah Nama Murid',
-              style: GoogleFonts.nunito(fontWeight: FontWeight.w900, fontSize: 16),
-            ),
-          ],
-        ),
-        content: TextField(
-          controller: textCtrl,
-          autofocus: true,
-          style: GoogleFonts.nunito(fontWeight: FontWeight.w800),
-          decoration: InputDecoration(
-            labelText: 'Nama Lengkap Siswa',
-            hintText: 'Ketik nama murid di sini...',
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        title: Text(
+          'Hapus Data Murid?',
+          style: GoogleFonts.fredoka(
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFFD32F2F),
           ),
+        ),
+        content: Text(
+          'Data ${siswa.nama} beserta ${siswa.totalBintang} bintang dan progres materinya akan dihapus permanen.',
+          style: GoogleFonts.nunito(fontWeight: FontWeight.w700),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text('Batal', style: GoogleFonts.nunito(fontWeight: FontWeight.w800)),
+            child: Text(
+              'Batal',
+              style: GoogleFonts.nunito(fontWeight: FontWeight.w800),
+            ),
+          ),
+          ElevatedButton.icon(
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              await ref.read(siswaProvider.notifier).hapusSiswa(siswa.id);
+              if (mounted) {
+                setState(() {
+                  if (_selectedSiswaId == siswa.id) {
+                    _selectedSiswaId = null;
+                  }
+                });
+              }
+            },
+            icon: const Icon(Icons.delete_rounded, size: 18),
+            label: Text(
+              'Ya, Hapus',
+              style: GoogleFonts.nunito(fontWeight: FontWeight.w900),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFEF5350),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ─── Dialog: Konfirmasi Reset Bintang 1 Murid ────────────────────
+  void _showConfirmResetProgresDialog(SiswaModel siswa) {
+    ref.read(audioServiceProvider).playSound(SoundType.tap);
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          'Reset Bintang Murid?',
+          style: GoogleFonts.fredoka(
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFFE65100),
+          ),
+        ),
+        content: Text(
+          'Semua bintang dan lencana materi milik ${siswa.nama} akan dikembalikan ke 0.',
+          style: GoogleFonts.nunito(fontWeight: FontWeight.w700),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(
+              'Batal',
+              style: GoogleFonts.nunito(fontWeight: FontWeight.w800),
+            ),
           ),
           ElevatedButton(
             onPressed: () async {
-              final newName = textCtrl.text.trim();
-              if (newName.isNotEmpty) {
-                await ref.read(siswaProvider.notifier).updateProfilSiswa(
-                      siswa.id,
-                      namaBaru: newName,
-                    );
-              }
-              if (ctx.mounted) Navigator.of(ctx).pop();
+              Navigator.of(ctx).pop();
+              await ref.read(siswaProvider.notifier).resetProgresSiswa(siswa.id);
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF4CAF50),
+              backgroundColor: const Color(0xFFFF9800),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
-            child: Text('Simpan', style: GoogleFonts.nunito(fontWeight: FontWeight.w900)),
+            child: Text(
+              'Reset',
+              style: GoogleFonts.nunito(fontWeight: FontWeight.w900),
+            ),
           ),
         ],
+      ),
+    );
+  }
+
+  // ─── Dialog: Konfirmasi Kosongkan Semua Murid ────────────────────
+  void _showConfirmHapusSemuaDialog() {
+    ref.read(audioServiceProvider).playSound(SoundType.tap);
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          'Hapus Semua Data Murid?',
+          style: GoogleFonts.fredoka(
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFFD32F2F),
+          ),
+        ),
+        content: Text(
+          'Seluruh daftar murid dan bintang kelas akan dikosongkan. Tindakan ini tidak dapat dibatalkan.',
+          style: GoogleFonts.nunito(fontWeight: FontWeight.w700),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(
+              'Batal',
+              style: GoogleFonts.nunito(fontWeight: FontWeight.w800),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              await ref.read(siswaProvider.notifier).resetSemua();
+              if (mounted) {
+                setState(() => _selectedSiswaId = null);
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFEF5350),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: Text(
+              'Ya, Kosongkan',
+              style: GoogleFonts.nunito(fontWeight: FontWeight.w900),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailActionChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final Color bgColor;
+  final VoidCallback onTap;
+
+  const _DetailActionChip({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.bgColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: bgColor,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: context.sw(8),
+            vertical: context.sh(3),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 13, color: color),
+              SizedBox(width: context.sw(4)),
+              Text(
+                label,
+                style: GoogleFonts.nunito(
+                  fontSize: context.fs(10.5),
+                  fontWeight: FontWeight.w800,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

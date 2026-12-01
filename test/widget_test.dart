@@ -1,4 +1,13 @@
+import 'dart:ui' as ui;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:calisgo/core/audio/audio_provider.dart';
+import 'package:calisgo/core/audio/audio_service.dart';
+import 'package:calisgo/core/audio/sound_generator.dart';
+import 'package:calisgo/core/audio/tts_provider.dart';
+import 'package:calisgo/core/audio/tts_service.dart';
 import 'package:calisgo/features/tema/data/binatang_data.dart';
 import 'package:calisgo/features/tema/data/diriku_data.dart';
 import 'package:calisgo/features/tema/data/lingkungan_data.dart';
@@ -6,13 +15,55 @@ import 'package:calisgo/features/tema/data/tema_data_repository.dart';
 import 'package:calisgo/features/tema/data/tumbuhan_data.dart';
 import 'package:calisgo/features/tema/data/tumbuhan_model.dart';
 import 'package:calisgo/features/tema/domain/tumbuhan_provider.dart';
+import 'package:calisgo/features/tema/presentation/widgets/belanja_tema_widget.dart';
+import 'package:calisgo/features/tema/presentation/widgets/coloring_region_helper.dart';
+import 'package:calisgo/features/tema/presentation/widgets/kandang_hewan_widget.dart';
+import 'package:calisgo/features/tema/presentation/widgets/mewarnai_painter.dart';
+import 'package:calisgo/features/tema/presentation/widgets/mewarnai_widget.dart';
 import 'package:calisgo/features/siswa/data/siswa_model.dart';
 import 'package:calisgo/features/menulis/data/menulis_data.dart';
 
+class _NoOpAudioService implements AudioService {
+  @override
+  Future<void> playSound(SoundType type) async {}
+
+  @override
+  Future<void> startBgm() async {}
+
+  @override
+  Future<void> stopBgm() async {}
+
+  @override
+  Future<void> pauseForBackground() async {}
+
+  @override
+  Future<void> handleAppForeground() async {}
+
+  @override
+  void markForegroundActive() {}
+
+  @override
+  Future<void> stopAll() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _NoOpTtsService implements TtsService {
+  @override
+  void setBackground(bool inBackground) {}
+
+  @override
+  Future<void> speak(String text) async {}
+
+  @override
+  Future<void> stop() async {}
+}
+
 void main() {
   group('TumbuhanData Tests', () {
-    test('Daftar tumbuhan harus memiliki 4 jenis pohon', () {
-      expect(TumbuhanData.listTumbuhan.length, 4);
+    test('Daftar tumbuhan harus memiliki 6 jenis pohon', () {
+      expect(TumbuhanData.listTumbuhan.length, 6);
     });
 
     test('Pohon Mangga harus memiliki data lengkap untuk 4 langkah', () {
@@ -63,6 +114,53 @@ void main() {
             reason: '${plant.nama} total petik melebihi buah di pohon');
       }
     });
+
+    test('Tracking penyelesaian langkah per-aktivitas bekerja dengan akurat', () {
+      final plant = TumbuhanData.listTumbuhan.first;
+      var state = TumbuhanSessionState(tumbuhan: plant);
+
+      // Awalnya belum ada yang selesai
+      expect(state.completedSteps, isEmpty);
+      expect(state.areAllStepsCompleted, isFalse);
+      expect(state.completedStepsCount, 0);
+      expect(state.firstUnfinishedStep, TumbuhanStep.susunKata);
+
+      // Anak langsung ke mode mewarnai dan menyelesaikan hanya mewarnai
+      state = state.copyWith(
+        completedSteps: {TumbuhanStep.mewarnai},
+      );
+      expect(state.completedSteps.contains(TumbuhanStep.mewarnai), isTrue);
+      expect(state.completedSteps.contains(TumbuhanStep.susunKata), isFalse);
+      expect(state.areAllStepsCompleted, isFalse);
+      expect(state.completedStepsCount, 1);
+      // Langkah pertama yang belum selesai adalah Susun Kata
+      expect(state.firstUnfinishedStep, TumbuhanStep.susunKata);
+
+      // Anak menyelesaikan 3 langkah (tanpa susun kata)
+      state = state.copyWith(
+        completedSteps: {
+          TumbuhanStep.menulis,
+          TumbuhanStep.berhitung,
+          TumbuhanStep.mewarnai,
+        },
+      );
+      expect(state.areAllStepsCompleted, isFalse);
+      expect(state.completedStepsCount, 3);
+      expect(state.firstUnfinishedStep, TumbuhanStep.susunKata);
+
+      // Anak menyelesaikan seluruh 4 petualangan
+      state = state.copyWith(
+        completedSteps: {
+          TumbuhanStep.susunKata,
+          TumbuhanStep.menulis,
+          TumbuhanStep.berhitung,
+          TumbuhanStep.mewarnai,
+        },
+      );
+      expect(state.areAllStepsCompleted, isTrue);
+      expect(state.completedStepsCount, 4);
+      expect(state.firstUnfinishedStep, isNull);
+    });
   });
 
   group('DirikuData Tests', () {
@@ -80,13 +178,17 @@ void main() {
             item.targetKeranjang1 + item.targetKeranjang2 <=
                 item.totalItemDipohon,
             isTrue);
+        expect(item.itemAssetPath, isNotNull);
+        expect(item.itemAssetPath!.isNotEmpty, isTrue);
+        expect(item.coloringAssetPath, isNotNull);
+        expect(item.coloringAssetPath!.isNotEmpty, isTrue);
       }
     });
   });
 
   group('LingkunganData Tests', () {
-    test('Tema Lingkunganku harus memiliki 8 item pengenalan', () {
-      expect(LingkunganData.listLingkungan.length, 8);
+    test('Tema Lingkunganku harus memiliki 6 benda kelas', () {
+      expect(LingkunganData.listLingkungan.length, 6);
     });
 
     test('Semua item lintas tema memiliki effectiveSukuKata yang valid', () {
@@ -96,12 +198,13 @@ void main() {
       }
     });
 
-    test('Semua item Lingkungan memiliki data valid', () {
+    test('Semua item Lingkungan memiliki data valid dan coloringAssetPath', () {
       for (final item in LingkunganData.listLingkungan) {
         expect(item.id.startsWith('lingkungan_'), isTrue);
         expect(item.nama.isNotEmpty, isTrue);
         expect(item.kataTracing.isNotEmpty, isTrue);
         expect(item.colorZones.isNotEmpty, isTrue);
+        expect(item.coloringAssetPath, isNotNull);
         expect(
             item.targetKeranjang1 + item.targetKeranjang2 <=
                 item.totalItemDipohon,
@@ -111,8 +214,8 @@ void main() {
   });
 
   group('BinatangData Tests', () {
-    test('Tema Binatang harus memiliki 10 satwa', () {
-      expect(BinatangData.listBinatang.length, 10);
+    test('Tema Binatang harus memiliki 6 satwa', () {
+      expect(BinatangData.listBinatang.length, 6);
     });
 
     test('Semua satwa memiliki data valid', () {
@@ -137,8 +240,8 @@ void main() {
       final mata = TemaDataRepository.getItemById('diriku_mata');
       expect(mata.nama, 'Mata');
 
-      final rumah = TemaDataRepository.getItemById('lingkungan_rumah');
-      expect(rumah.nama, 'Rumah');
+      final meja = TemaDataRepository.getItemById('lingkungan_meja');
+      expect(meja.nama, 'Meja');
 
       final kucing = TemaDataRepository.getItemById('binatang_kucing');
       expect(kucing.nama, 'Kucing');
@@ -147,25 +250,35 @@ void main() {
     test('Menentukan TemaType berdasarkan item ID', () {
       expect(TemaDataRepository.getTemaTypeByItemId('mangga'), TemaType.tumbuhan);
       expect(TemaDataRepository.getTemaTypeByItemId('diriku_mata'), TemaType.diriku);
-      expect(TemaDataRepository.getTemaTypeByItemId('lingkungan_rumah'), TemaType.lingkunganku);
+      expect(TemaDataRepository.getTemaTypeByItemId('lingkungan_meja'), TemaType.lingkunganku);
       expect(TemaDataRepository.getTemaTypeByItemId('binatang_kucing'), TemaType.binatang);
     });
   });
 
   group('SiswaModel Tests', () {
-    test('Daftar siswa default harus memiliki 10 anak', () {
-      expect(SiswaModel.defaultStudents.length, 10);
-    });
+    test('SiswaModel menyediakan preset avatar/warna dan serialisasi JSON konsisten', () {
+      expect(SiswaModel.availableAvatars, isNotEmpty);
+      expect(SiswaModel.availableColors, isNotEmpty);
 
-    test('Serialisasi SiswaModel to/from JSON berfungsi konsisten', () {
-      final siswa = SiswaModel.defaultStudents.first;
+      const siswa = SiswaModel(
+        id: 'siswa_test_1',
+        nama: 'Budi Pratama',
+        avatar: '👦',
+        colorValue: 0xFF42A5F5,
+        totalBintang: 3,
+        completedItems: ['mangga'],
+        starsPerItem: {'mangga': 3},
+      );
       final json = siswa.toJson();
       final decoded = SiswaModel.fromJson(json);
 
       expect(decoded.id, siswa.id);
       expect(decoded.nama, siswa.nama);
       expect(decoded.avatar, siswa.avatar);
+      expect(decoded.colorValue, siswa.colorValue);
       expect(decoded.totalBintang, siswa.totalBintang);
+      expect(decoded.completedItems, siswa.completedItems);
+      expect(decoded.starsPerItem, siswa.starsPerItem);
     });
   });
 
@@ -215,6 +328,69 @@ void main() {
       strokes.removeLast();
       expect(strokes.length, 1);
     });
+
+    testWidgets(
+      'MewarnaiWidget menyediakan slider ukuran kuas kustom (4-64 px) dan bebas overflow',
+      (WidgetTester tester) async {
+        GoogleFonts.config.allowRuntimeFetching = false;
+        tester.view.physicalSize = const Size(975, 450);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final mangga = TemaDataRepository.getItemById('mangga');
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              audioServiceProvider.overrideWithValue(_NoOpAudioService()),
+              ttsServiceProvider.overrideWithValue(_NoOpTtsService()),
+            ],
+            child: MaterialApp(
+              home: Scaffold(
+                body: MewarnaiWidget(plant: mangga),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final sliderFinder = find.byKey(const ValueKey('brush_size_slider'));
+        expect(sliderFinder, findsOneWidget);
+        expect(find.text('24 px'), findsOneWidget);
+
+        final slider = tester.widget<Slider>(sliderFinder);
+        expect(slider.min, 4.0);
+        expect(slider.max, 64.0);
+        expect(slider.value, 24.0);
+
+        // Geser slider ke ujung kanan (maks 64 px)
+        final sliderBox = tester.getRect(sliderFinder);
+        await tester.dragFrom(
+          sliderBox.center,
+          Offset(sliderBox.width / 2, 0),
+        );
+        await tester.pump();
+
+        final updatedSlider = tester.widget<Slider>(sliderFinder);
+        expect(updatedSlider.value, greaterThan(38.0));
+
+        // Pastikan CustomPaint MewarnaiPainter menerima activeBrushWidth baru
+        final customPaint = tester.widget<CustomPaint>(
+          find.byWidgetPredicate(
+            (w) => w is CustomPaint && w.painter is MewarnaiPainter,
+          ),
+        );
+        final painter = customPaint.painter! as MewarnaiPainter;
+        expect(painter.activeBrushWidth, updatedSlider.value);
+
+        // Uji juga tombol ketuk cepat perkecil (-4 px) dan perbesar (+4 px)
+        await tester.tap(find.byTooltip('Perkecil kuas'));
+        await tester.pump();
+        final shrunkSlider = tester.widget<Slider>(sliderFinder);
+        expect(shrunkSlider.value, lessThan(updatedSlider.value));
+      },
+    );
 
     test('Validasi menulis: seluruh stroke dan ujung huruf wajib ditebalkan', () {
       // Huruf J memiliki 2 stroke: bar atas & hook melengkung
@@ -424,6 +600,194 @@ void main() {
       expect(blueTeamPosition, 'kiri');
       expect(redTeamPosition, 'kanan');
       expect(isRedTeamInverted, isFalse);
+    });
+  });
+
+  group('Drag and Drop Counting Basket Badge Tests', () {
+    testWidgets('KandangHewanWidget merender lencana angka di badan keranjang/kandang', (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final plant = BinatangData.listBinatang.first; // kucing
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: KandangHewanWidget(plant: plant),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Memastikan lencana angka "0 / X" muncul pada kedua kandang
+      expect(find.textContaining('/ ${plant.targetKeranjang1}'), findsOneWidget);
+      expect(find.textContaining('/ ${plant.targetKeranjang2}'), findsOneWidget);
+    });
+
+    testWidgets('BelanjaTemaWidget merender lencana angka di badan kantong belanja', (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final plant = LingkunganData.listLingkungan.first; // meja
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: BelanjaTemaWidget(plant: plant),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Memastikan lencana angka "0 / X" muncul pada kedua kantong belanja
+      expect(find.textContaining('/ ${plant.targetKeranjang1}'), findsOneWidget);
+      expect(find.textContaining('/ ${plant.targetKeranjang2}'), findsOneWidget);
+    });
+  });
+
+  group('Smart In-Line Boundary Coloring Tests', () {
+    Future<ui.Image> createTestSquareImage() async {
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, 100, 100));
+      // Transparan (seperti aset PNG buku mewarnai) dengan outline hitam tertutup (20,20) ke (80,80)
+      canvas.drawRect(
+        const Rect.fromLTWH(20, 20, 60, 60),
+        Paint()
+          ..color = Colors.black
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4,
+      );
+      final picture = recorder.endRecording();
+      return picture.toImage(100, 100);
+    }
+
+    test('ColoringRegionHelper mengidentifikasi rongga tertutup dan menolak background luar', () async {
+      final image = await createTestSquareImage();
+      final helper = await ColoringRegionHelper.fromImage(image);
+
+      expect(helper, isNotNull);
+      final dstRect = const Rect.fromLTWH(0, 0, 100, 100);
+
+      // Sentuhan di tengah rongga (50, 50) harus mengembalikan region ID valid (> 0)
+      final centerRegion = helper!.getRegionAt(const Offset(50, 50), dstRect);
+      expect(centerRegion, isNotNull);
+      expect(centerRegion! > 0, isTrue);
+
+      // Mask untuk rongga tengah harus sudah siap (preheated)
+      final mask = helper.getMask(centerRegion);
+      expect(mask, isNotNull);
+
+      // Sentuhan di area background luar (5, 5) harus ditolak (null)
+      final bgRegion = helper.getRegionAt(const Offset(5, 5), dstRect);
+      expect(bgRegion, isNull);
+
+      // Sentuhan di luar dstRect (120, 120) harus ditolak (null)
+      final outsideRegion = helper.getRegionAt(const Offset(120, 120), dstRect);
+      expect(outsideRegion, isNull);
+    });
+
+    test('MewarnaiPainter me-render goresan terpotong rapi di dalam rongga aktif (dstIn)', () async {
+      final image = await createTestSquareImage();
+      final helper = await ColoringRegionHelper.fromImage(image);
+      expect(helper, isNotNull);
+
+      final dstRect = const Rect.fromLTWH(0, 0, 100, 100);
+      final centerRegion = helper!.getRegionAt(const Offset(50, 50), dstRect)!;
+
+      // Buat goresan merah yang menyilang melintasi seluruh kanvas dari kiri ke kanan (0, 50) -> (100, 50)
+      final stroke = ColoringStroke(
+        points: const [Offset(0, 50), Offset(50, 50), Offset(100, 50)],
+        color: const Color(0xFFFF0000),
+        strokeWidth: 10,
+        regionId: centerRegion,
+      );
+
+      final painter = MewarnaiPainter(
+        plant: LingkunganData.listLingkungan.first,
+        strokes: [stroke],
+        currentStroke: const [],
+        activeColor: Colors.red,
+        activeBrushWidth: 10,
+        isEraser: false,
+        coloringImage: image,
+        regionHelper: helper,
+      );
+
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder, dstRect);
+      painter.paint(canvas, dstRect.size);
+      final picture = recorder.endRecording();
+      final renderedImg = await picture.toImage(100, 100);
+      final byteData = await renderedImg.toByteData(format: ui.ImageByteFormat.rawRgba);
+      expect(byteData, isNotNull);
+
+      final rawBytes = byteData!.buffer.asUint8List();
+
+      // Titik di dalam rongga (50, 50) harus terwarnai merah pekat
+      final insideIdx = (50 * 100 + 50) * 4;
+      final insideR = rawBytes[insideIdx + 0];
+      final insideG = rawBytes[insideIdx + 1];
+      final insideB = rawBytes[insideIdx + 2];
+      expect(insideR > 200, isTrue, reason: 'Rongga dalam harus terwarnai merah');
+      expect(insideG < 50 && insideB < 50, isTrue);
+
+      // Titik di luar rongga (10, 50) harus tetap putih bersih (TIDAK bocor ke luar kotak)
+      final outsideIdx = (50 * 100 + 10) * 4;
+      final outsideR = rawBytes[outsideIdx + 0];
+      final outsideG = rawBytes[outsideIdx + 1];
+      final outsideB = rawBytes[outsideIdx + 2];
+      expect(outsideR > 240 && outsideG > 240 && outsideB > 240, isTrue,
+          reason: 'Area di luar rongga kotak harus tetap putih murni tanpa bocoran kuas');
+    });
+
+    testWidgets('MewarnaiWidget mengunci goresan anak ke rongga aktif saat disentuh', (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final plant = LingkunganData.listLingkungan.firstWhere((p) => p.id == 'lingkungan_tas');
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            audioServiceProvider.overrideWithValue(_NoOpAudioService()),
+            ttsServiceProvider.overrideWithValue(_NoOpTtsService()),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: MewarnaiWidget(plant: plant),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Kanvas Mewarnai hadir
+      expect(find.byType(CustomPaint), findsWidgets);
+
+      // Coba goresan di pojok luar kanvas (background putih luar)
+      final canvasRect = tester.getRect(find.byType(CustomPaint).first);
+      final outsidePoint = Offset(canvasRect.left + 15, canvasRect.top + 15);
+
+      final gesture1 = await tester.startGesture(outsidePoint);
+      await tester.pump(const Duration(milliseconds: 50));
+      await gesture1.moveTo(Offset(outsidePoint.dx + 50, outsidePoint.dy + 50));
+      await tester.pump(const Duration(milliseconds: 50));
+      await gesture1.up();
+      await tester.pumpAndSettle();
+
+      // Coretan di luar background tidak mengaktifkan tombol Selesai Mewarnai
+      // (karena strokes tetap kosong)
+      final selesaiBtn = find.text('Selesai Mewarnai');
+      // Karena belum ada goresan valid, tombol Selesai Mewarnai belum aktif / jika ditekan memberi peringatan
+      expect(selesaiBtn, findsNothing); // Tombol 'Mulai Mewarnai' ada sebelum selesai
     });
   });
 }

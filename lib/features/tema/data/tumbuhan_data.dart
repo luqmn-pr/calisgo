@@ -49,7 +49,9 @@ class TumbuhanData {
       targetKeranjang1: 3,
       targetKeranjang2: 4,
       itemAssetPath: 'assets/tema/tumbuhan/items/item_mangga.png',
-      treeAssetPath: 'assets/tema/tumbuhan/trees/pohon.png',
+      treeAssetPath: 'assets/tema/tumbuhan/trees/pohon_mangga.png',
+      treeBareAssetPath: 'assets/tema/tumbuhan/trees/pohon_mangga_bare.png',
+      coloringAssetPath: 'assets/tema/tumbuhan/coloring/color_pohon_mangga.png',
     ),
 
     // 2. Pohon Apel
@@ -96,7 +98,8 @@ class TumbuhanData {
       targetKeranjang1: 2,
       targetKeranjang2: 5,
       itemAssetPath: 'assets/tema/tumbuhan/items/item_apel.png',
-      treeAssetPath: 'assets/tema/tumbuhan/trees/pohon.png',
+      treeAssetPath: 'assets/tema/tumbuhan/trees/pohon_apel.png',
+      coloringAssetPath: 'assets/tema/tumbuhan/coloring/color_pohon_apel.png',
     ),
 
     // 3. Pohon Jeruk
@@ -143,7 +146,9 @@ class TumbuhanData {
       targetKeranjang1: 4,
       targetKeranjang2: 3,
       itemAssetPath: 'assets/tema/tumbuhan/items/item_jeruk.png',
-      treeAssetPath: 'assets/tema/tumbuhan/trees/pohon.png',
+      treeAssetPath: 'assets/tema/tumbuhan/trees/pohon_jeruk.png',
+      treeBareAssetPath: 'assets/tema/tumbuhan/trees/pohon_jeruk_bare.png',
+      coloringAssetPath: 'assets/tema/tumbuhan/coloring/color_pohon_jeruk.png',
     ),
 
     // 4. Pohon Pisang
@@ -191,6 +196,105 @@ class TumbuhanData {
       targetKeranjang2: 3,
       itemAssetPath: 'assets/tema/tumbuhan/items/item_pisang.png',
       treeAssetPath: 'assets/tema/tumbuhan/trees/pohon_pisang.png',
+      coloringAssetPath: 'assets/tema/tumbuhan/coloring/color_pohon_pisang.png',
+    ),
+
+    // 5. Pohon Kelapa
+    TumbuhanModel(
+      id: 'kelapa',
+      nama: 'Pohon Kelapa',
+      category: TumbuhanCategory.pohon,
+      emoji: '🥥',
+      deskripsi:
+          'Pohon kelapa tumbuh tinggi di tepi pantai dengan daun melengkung indah dan buah kelapa segar berair manis.',
+      karakteristik: [
+        'Batangnya tinggi dan memiliki ruas-ruas cincin melingkar.',
+        'Daunnya panjang melengkung seperti janur hijau.',
+        'Buah kelapanya bulat besar dan berkumpul di pucuk pohon.',
+        'Air kelapa sangat segar, manis, dan menyehatkan tubuh!',
+      ],
+      audioSpeech:
+          'Halo teman-teman! Ini adalah Pohon Kelapa. Pohonnya tumbuh tinggi melambai, daunnya melengkung indah, dan buah kelapanya menghasilkan air segar yang sangat manis!',
+      sukuKata: ['KE', 'LA', 'PA'],
+      kataTracing: 'KELAPA',
+      colorZones: [
+        ColorZoneDefinition(
+          id: 'batang',
+          label: 'Batang Kelapa',
+          referenceColor: Color(0xFF795548), // Coklat kayu
+          hint: 'Warna coklat untuk batang kelapa',
+        ),
+        ColorZoneDefinition(
+          id: 'daun',
+          label: 'Daun Kelapa',
+          referenceColor: Color(0xFF388E3C), // Hijau pelepah
+          hint: 'Warna hijau untuk daun pelepah',
+        ),
+        ColorZoneDefinition(
+          id: 'buah',
+          label: 'Buah Kelapa',
+          referenceColor: Color(0xFF8D6E63), // Coklat kelapa
+          hint: 'Warna coklat untuk buah kelapa',
+        ),
+      ],
+      itemNama: 'Kelapa',
+      itemEmoji: '🥥',
+      totalItemDipohon: 8,
+      targetKeranjang1: 3,
+      targetKeranjang2: 4,
+      itemAssetPath: 'assets/tema/tumbuhan/items/item_kelapa.png',
+      treeAssetPath: 'assets/tema/tumbuhan/trees/pohon_kelapa.png',
+      treeBareAssetPath: 'assets/tema/tumbuhan/trees/pohon_kelapa_bare.png',
+      coloringAssetPath: 'assets/tema/tumbuhan/coloring/color_pohon_kelapa.png',
+    ),
+
+    // 6. Pohon Pepaya
+    TumbuhanModel(
+      id: 'pepaya',
+      nama: 'Pohon Pepaya',
+      category: TumbuhanCategory.pohon,
+      emoji: '🍈',
+      deskripsi:
+          'Pohon pepaya memiliki daun menjari lebar dengan buah pepaya lebat berwarna oranye yang manis dan lembut.',
+      karakteristik: [
+        'Batangnya lurus tegak tidak bercabang.',
+        'Daunnya lebar menjari seperti telapak tangan.',
+        'Buah pepaya menempel lebat pada bagian atas batang.',
+        'Daging buahnya matang manis berwarna oranye cerah!',
+      ],
+      audioSpeech:
+          'Kenalkan, ini Pohon Pepaya! Daunnya lebar seperti jari tangan, dan buah pepayanya matang berwarna oranye manis dan bergizi tinggi!',
+      sukuKata: ['PE', 'PA', 'YA'],
+      kataTracing: 'PEPAYA',
+      colorZones: [
+        ColorZoneDefinition(
+          id: 'batang',
+          label: 'Batang Pepaya',
+          referenceColor: Color(0xFF8D6E63),
+          hint: 'Warna abu kecoklatan untuk batang',
+        ),
+        ColorZoneDefinition(
+          id: 'daun',
+          label: 'Daun Menjari',
+          referenceColor: Color(0xFF2E7D32),
+          hint: 'Warna hijau untuk daun menjari',
+        ),
+        ColorZoneDefinition(
+          id: 'buah',
+          label: 'Buah Pepaya',
+          referenceColor: Color(0xFFFF9800), // Oranye
+          hint: 'Warna oranye cerah buah pepaya',
+        ),
+      ],
+      itemNama: 'Pepaya',
+      itemEmoji: '🍈',
+      totalItemDipohon: 9,
+      targetKeranjang1: 4,
+      targetKeranjang2: 3,
+      itemAssetPath: 'assets/tema/tumbuhan/items/item_pepaya.png',
+      treeAssetPath: 'assets/tema/tumbuhan/trees/pohon_pepaya.png',
+      treeBareAssetPath: 'assets/tema/tumbuhan/trees/pohon_pepaya_bare.png',
+      coloringAssetPath: 'assets/tema/tumbuhan/coloring/color_pohon_pepaya.png',
     ),
   ];
 

@@ -32,6 +32,8 @@ class PetikBuahGame extends FlameGame with DragCallbacks {
   final Color basketBlueColor;
   final Color basketGreenColor;
   final BasketCountCallback onBasketChanged;
+  final int targetBlue;
+  final int targetGreen;
 
   /// Path asset PNG untuk item/buah (opsional, fallback emoji jika null)
   final String? itemAssetPath;
@@ -43,6 +45,8 @@ class PetikBuahGame extends FlameGame with DragCallbacks {
     required this.itemEmoji,
     required this.totalBuah,
     required this.onBasketChanged,
+    this.targetBlue = 0,
+    this.targetGreen = 0,
     this.sourceEmoji = '🌳',
     this.sourceLabel = 'Pohon (Seret buahnya!)',
     this.basketBlueColor = const Color(0xFF1E88E5),
@@ -92,6 +96,40 @@ class PetikBuahGame extends FlameGame with DragCallbacks {
     Vector2(0.570, 0.313), // Pusat pelepah kanan
     Vector2(0.805, 0.453), // Daun kanan bawah
     Vector2(0.125, 0.242), // Daun kiri tengah
+  ];
+
+  /// 12 slot buah terverifikasi untuk Pohon Kelapa (pohon_kelapa.png)
+  /// Mengelilingi pucuk mahkota pohon kelapa di bawah pelepah daun.
+  static final List<Vector2> _kelapaLeafSlots = [
+    Vector2(0.40, 0.28),
+    Vector2(0.54, 0.27),
+    Vector2(0.35, 0.33),
+    Vector2(0.59, 0.32),
+    Vector2(0.44, 0.36),
+    Vector2(0.50, 0.37),
+    Vector2(0.38, 0.42),
+    Vector2(0.56, 0.42),
+    Vector2(0.47, 0.44),
+    Vector2(0.45, 0.31),
+    Vector2(0.52, 0.33),
+    Vector2(0.42, 0.38),
+  ];
+
+  /// 12 slot buah terverifikasi untuk Pohon Pepaya (pohon_pepaya.png)
+  /// Menempel lebat pada bagian atas batang pepaya di bawah daun menjari.
+  static final List<Vector2> _pepayaLeafSlots = [
+    Vector2(0.43, 0.36),
+    Vector2(0.56, 0.35),
+    Vector2(0.49, 0.38),
+    Vector2(0.42, 0.42),
+    Vector2(0.57, 0.41),
+    Vector2(0.47, 0.45),
+    Vector2(0.53, 0.46),
+    Vector2(0.43, 0.50),
+    Vector2(0.56, 0.51),
+    Vector2(0.48, 0.53),
+    Vector2(0.45, 0.39),
+    Vector2(0.54, 0.43),
   ];
 
   late _DropBasket _basketBlue;
@@ -146,13 +184,17 @@ class PetikBuahGame extends FlameGame with DragCallbacks {
       final bBlue = await rootBundle.load('assets/tema/tumbuhan/baskets/basket_blue.png');
       final cBlue = await ui.instantiateImageCodec(bBlue.buffer.asUint8List());
       loadedBasketBlue = (await cBlue.getNextFrame()).image;
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('PetikBuahGame blue basket fallback: $e');
+    }
 
     try {
       final bGreen = await rootBundle.load('assets/tema/tumbuhan/baskets/basket_green.png');
       final cGreen = await ui.instantiateImageCodec(bGreen.buffer.asUint8List());
       loadedBasketGreen = (await cGreen.getNextFrame()).image;
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('PetikBuahGame green basket fallback: $e');
+    }
 
     // -------------------------------------------------- Layout
     final w = size.x;
@@ -195,6 +237,7 @@ class PetikBuahGame extends FlameGame with DragCallbacks {
       color: basketBlueColor,
       emoji: '🧺',
       basketImage: loadedBasketBlue,
+      targetCount: targetBlue,
     );
     add(_basketBlue);
 
@@ -205,6 +248,7 @@ class PetikBuahGame extends FlameGame with DragCallbacks {
       color: basketGreenColor,
       emoji: '🧺',
       basketImage: loadedBasketGreen,
+      targetCount: targetGreen,
     );
     add(_basketGreen);
 
@@ -219,8 +263,17 @@ class PetikBuahGame extends FlameGame with DragCallbacks {
 
     final bool isPisang =
         treeAssetPath != null && treeAssetPath!.contains('pisang');
-    final List<Vector2> baseSlots =
-        isPisang ? _pisangLeafSlots : _pohonLeafSlots;
+    final bool isKelapa =
+        treeAssetPath != null && treeAssetPath!.contains('kelapa');
+    final bool isPepaya =
+        treeAssetPath != null && treeAssetPath!.contains('pepaya');
+    final List<Vector2> baseSlots = isKelapa
+        ? _kelapaLeafSlots
+        : isPepaya
+            ? _pepayaLeafSlots
+            : isPisang
+                ? _pisangLeafSlots
+                : _pohonLeafSlots;
 
     // Acak urutan slot agar setiap ronde posisi buah bervariasi
     final availableSlots = List<Vector2>.from(baseSlots)..shuffle(_rng);
@@ -264,10 +317,12 @@ class PetikBuahGame extends FlameGame with DragCallbacks {
         if (fruit.currentBasket == _BasketOwner.blue) {
           _countBlue = (_countBlue - 1).clamp(0, totalBuah);
           fruit.currentBasket = _BasketOwner.none;
+          _basketBlue.updateCount(_countBlue);
           _notify();
         } else if (fruit.currentBasket == _BasketOwner.green) {
           _countGreen = (_countGreen - 1).clamp(0, totalBuah);
           fruit.currentBasket = _BasketOwner.none;
+          _basketGreen.updateCount(_countGreen);
           _notify();
         }
         _dragging = fruit;
@@ -307,6 +362,7 @@ class PetikBuahGame extends FlameGame with DragCallbacks {
       _countBlue++;
       fruit.snapIntoBasket(_basketBlue, _rng);
       fruit.onRelease(inBasket: true);
+      _basketBlue.updateCount(_countBlue);
       _notify();
     } else if (inGreen) {
       // Masuk keranjang hijau
@@ -314,6 +370,7 @@ class PetikBuahGame extends FlameGame with DragCallbacks {
       _countGreen++;
       fruit.snapIntoBasket(_basketGreen, _rng);
       fruit.onRelease(inBasket: true);
+      _basketGreen.updateCount(_countGreen);
       _notify();
     } else {
       // Snap-back ke posisi awal di kanopi pohon
@@ -336,6 +393,8 @@ class PetikBuahGame extends FlameGame with DragCallbacks {
     }
     _countBlue = 0;
     _countGreen = 0;
+    _basketBlue.updateCount(0);
+    _basketGreen.updateCount(0);
     _notify();
   }
 }
@@ -430,11 +489,12 @@ class _DropBasket extends PositionComponent {
   final Color color;
   final String emoji;
   final ui.Image? basketImage;
+  final int targetCount;
 
-  late RectangleComponent _bg;
-  late RectangleComponent _border;
   late TextComponent _labelText;
   late TextComponent _emojiText;
+  late _BasketBadgeComponent _badge;
+  bool _isFlashing = false;
 
   _DropBasket({
     required super.size,
@@ -443,31 +503,53 @@ class _DropBasket extends PositionComponent {
     required this.color,
     required this.emoji,
     this.basketImage,
+    required this.targetCount,
   });
+
+  void updateCount(int count) {
+    _badge.updateCount(count);
+  }
+
+  @override
+  void render(Canvas canvas) {
+    super.render(canvas);
+    final rect = size.toRect();
+    final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(22));
+
+    // 1. Bayangan 3D Bawah
+    final shadowRRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(0, 4, size.x, size.y),
+      const Radius.circular(22),
+    );
+    canvas.drawRRect(
+      shadowRRect,
+      Paint()..color = color.withValues(alpha: 0.35),
+    );
+
+    // 2. Latar Belakang Kartu Keranjang Lembut
+    canvas.drawRRect(
+      rrect,
+      Paint()..color = _isFlashing ? color.withValues(alpha: 0.28) : color.withValues(alpha: 0.12),
+    );
+
+    // 3. Border 3D Halus
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.2,
+    );
+  }
 
   @override
   Future<void> onLoad() async {
-    // Background fill
-    _bg = RectangleComponent(
-      size: size,
-      paint: Paint()..color = color.withAlpha(38), // ~15% opacity
-    );
-    add(_bg);
-
-    // Border rounded
-    _border = RectangleComponent(
-      size: size,
-      paint: Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.5,
-    );
-    add(_border);
-
     // Asset keranjang PNG jika tersedia, fallback ke emoji
+    final double basketWidth;
+    final double basketHeight;
     if (basketImage != null) {
-      final basketWidth = min(size.x * 0.88, 110.0);
-      final basketHeight = basketWidth * (basketImage!.height / basketImage!.width);
+      basketWidth = min(size.x * 0.88, 110.0);
+      basketHeight = basketWidth * (basketImage!.height / basketImage!.width);
       add(SpriteComponent(
         sprite: Sprite(basketImage!),
         size: Vector2(basketWidth, basketHeight),
@@ -475,6 +557,8 @@ class _DropBasket extends PositionComponent {
         position: Vector2(size.x / 2, size.y - 12),
       ));
     } else {
+      basketWidth = size.x * 0.75;
+      basketHeight = 80.0;
       _emojiText = TextComponent(
         text: emoji,
         textRenderer: TextPaint(
@@ -485,6 +569,18 @@ class _DropBasket extends PositionComponent {
       );
       add(_emojiText);
     }
+
+    // Lencana Indikator Angka 3D Menempel Pas di Tengah Badan Keranjang
+    final badgeWidth = min(size.x * 0.78, 88.0);
+    const badgeHeight = 30.0;
+    final badgeY = size.y - 12 - (basketHeight * 0.38);
+    _badge = _BasketBadgeComponent(
+      position: Vector2(size.x / 2, badgeY),
+      size: Vector2(badgeWidth, badgeHeight),
+      color: color,
+      targetCount: targetCount,
+    );
+    add(_badge);
 
     // Label nama keranjang di atas
     _labelText = TextComponent(
@@ -512,10 +608,128 @@ class _DropBasket extends PositionComponent {
 
   /// Flash efek saat buah masuk (visual feedback)
   void flash() {
-    _bg.paint = Paint()..color = color.withAlpha(77); // ~30% highlight
+    _isFlashing = true;
     Future.delayed(const Duration(milliseconds: 200), () {
-      _bg.paint = Paint()..color = color.withAlpha(38);
+      _isFlashing = false;
     });
+  }
+}
+
+// ============================================================================
+// _BasketBadgeComponent — Lencana Indikator Angka 3D Menempel di Keranjang
+// ============================================================================
+class _BasketBadgeComponent extends PositionComponent {
+  final Color color;
+  final int targetCount;
+  int currentCount = 0;
+
+  _BasketBadgeComponent({
+    required super.position,
+    required super.size,
+    required this.color,
+    required this.targetCount,
+  }) : super(
+          anchor: Anchor.center,
+          priority: 30, // Di atas keranjang dan buah yang masuk
+        );
+
+  void updateCount(int count) {
+    currentCount = count;
+  }
+
+  @override
+  void render(Canvas canvas) {
+    super.render(canvas);
+
+    final isTargetReached = currentCount == targetCount && targetCount > 0;
+    final isOverTarget = currentCount > targetCount && targetCount > 0;
+
+    final bgColor = isTargetReached
+        ? const Color(0xFF4CAF50)
+        : isOverTarget
+            ? const Color(0xFFE53935)
+            : Colors.white;
+
+    final borderColor = isTargetReached
+        ? const Color(0xFF2E7D32)
+        : isOverTarget
+            ? const Color(0xFFC62828)
+            : color;
+
+    final textColor =
+        (isTargetReached || isOverTarget) ? Colors.white : color;
+
+    final rect = size.toRect();
+    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(size.y / 2));
+
+    // Shadow 3D
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(0, 3, size.x, size.y),
+        Radius.circular(size.y / 2),
+      ),
+      Paint()
+        ..color = (isTargetReached ? const Color(0xFF2E7D32) : color)
+            .withValues(alpha: 0.35),
+    );
+
+    // Background
+    canvas.drawRRect(rrect, Paint()..color = bgColor);
+
+    // Border
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..color = borderColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5,
+    );
+
+    // Text: "$currentCount / $targetCount"
+    final textSpan = TextSpan(
+      children: [
+        if (isTargetReached)
+          const TextSpan(
+            text: '✓ ',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+              color: Colors.white,
+            ),
+          ),
+        TextSpan(
+          text: '$currentCount',
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w900,
+            color: textColor,
+          ),
+        ),
+        TextSpan(
+          text: targetCount > 0 ? ' / $targetCount' : '',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            color: (isTargetReached || isOverTarget)
+                ? Colors.white.withValues(alpha: 0.88)
+                : const Color(0x88000000),
+          ),
+        ),
+      ],
+    );
+
+    final tp = TextPainter(
+      text: textSpan,
+      textDirection: TextDirection.ltr,
+    )..layout();
+
+    tp.paint(
+      canvas,
+      Offset(
+        (size.x - tp.width) / 2,
+        (size.y - tp.height) / 2,
+      ),
+    );
   }
 }
 

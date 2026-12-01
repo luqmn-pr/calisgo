@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../../../core/theme/app_theme.dart';
-import '../../../../core/utils/app_sizes.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_sizes.dart';
 
 /// ===========================================================================
 /// PlayfulUI Kit — Sistem Desain Terpadu Calisgo (Playful Flat Cartoon UI)
@@ -37,7 +37,7 @@ class PlayfulBackgroundScenery extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        // ── 1. Langit Bergradasi Lembut ───────────────────────────
+        // ── 1. Langit Bergradasi Ceria & Hangat ───────────────────
         Container(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -45,10 +45,15 @@ class PlayfulBackgroundScenery extends StatelessWidget {
               end: Alignment.bottomCenter,
               colors: skyColors ??
                   const [
-                    Color(0xFFE1F5FE), // Soft Cyan Sky
-                    Color(0xFFFFFDF7), // Neutral Warm Light
-                    Color(0xFFF1F8E9), // Mint Meadow Ground
+                    Color(0xFF80D8FF), // Biru langit cerah atas
+                    Color(0xFFB3E5FC), // Biru muda tengah
+                    Color(0xFFE1F5FE), // Transisi lembut
+                    Color(0xFFDCEDC8), // Bukit hijau muda
+                    Color(0xFF81C784), // Rumput segar bawah
                   ],
+              stops: skyColors != null
+                  ? null
+                  : const [0.0, 0.30, 0.60, 0.82, 1.0],
             ),
           ),
         ),
@@ -63,7 +68,45 @@ class PlayfulBackgroundScenery extends StatelessWidget {
           ),
         ),
 
-        // ── 3. Konten Layar Utama ────────────────────────────────
+        // ── 3. Awan Lembut & Bintang Latar ────────────────────────
+        Positioned(
+          top: 14,
+          left: 20,
+          child: Icon(
+            Icons.cloud_rounded,
+            size: 68,
+            color: Colors.white.withValues(alpha: 0.55),
+          ),
+        ),
+        Positioned(
+          top: 20,
+          right: 32,
+          child: Icon(
+            Icons.cloud_rounded,
+            size: 78,
+            color: Colors.white.withValues(alpha: 0.55),
+          ),
+        ),
+        Positioned(
+          bottom: 24,
+          left: 28,
+          child: Icon(
+            Icons.star_rounded,
+            size: 18,
+            color: const Color(0xFFFFD54F).withValues(alpha: 0.65),
+          ),
+        ),
+        Positioned(
+          bottom: 30,
+          right: 36,
+          child: Icon(
+            Icons.star_rounded,
+            size: 16,
+            color: const Color(0xFFFFD54F).withValues(alpha: 0.65),
+          ),
+        ),
+
+        // ── 4. Konten Layar Utama ────────────────────────────────
         child,
       ],
     );
@@ -235,6 +278,7 @@ class _CalisgoSpeakerButtonState extends State<CalisgoSpeakerButton>
 class Tactile3DButton extends StatefulWidget {
   final VoidCallback? onPressed;
   final Widget? icon;
+  final Widget? suffixIcon;
   final String label;
   final Color primaryColor;
   final Color? shadowColor;
@@ -249,6 +293,7 @@ class Tactile3DButton extends StatefulWidget {
     required this.onPressed,
     required this.label,
     this.icon,
+    this.suffixIcon,
     this.primaryColor = AppColors.menulisColor,
     this.shadowColor,
     this.textColor = Colors.white,
@@ -327,6 +372,10 @@ class _Tactile3DButtonState extends State<Tactile3DButton> {
                 ),
               ),
             ),
+            if (widget.suffixIcon != null) ...[
+              SizedBox(width: context.sw(6)),
+              widget.suffixIcon!,
+            ],
           ],
         ),
       ),
@@ -334,8 +383,8 @@ class _Tactile3DButtonState extends State<Tactile3DButton> {
   }
 }
 
-/// 4. Kartu Bermain Playful Flat Cartoon UI
-/// Sudut melengkung ramah anak (24–28 dp), garis tepi lembut, bayangan ringan.
+/// 4. Kartu Bermain Playful 3D Tactile UI
+/// Sudut melengkung ramah anak (22–26 dp), garis tepi ceria, bayangan 3D berkedalaman.
 class GameCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;
@@ -350,12 +399,20 @@ class GameCard extends StatelessWidget {
     this.padding,
     this.backgroundColor = Colors.white,
     this.borderColor,
-    this.borderRadius = 24,
-    this.elevation = 6,
+    this.borderRadius = 22,
+    this.elevation = 4.5,
   });
 
   @override
   Widget build(BuildContext context) {
+    final effectiveBorder = borderColor ?? const Color(0xFFFFE082);
+    final bevelColor = (borderColor != null)
+        ? HSLColor.fromColor(borderColor!)
+            .withLightness((HSLColor.fromColor(borderColor!).lightness - 0.18).clamp(0.0, 1.0))
+            .toColor()
+            .withValues(alpha: 0.35)
+        : const Color(0xFFFFD54F).withValues(alpha: 0.35);
+
     return Container(
       padding: padding ??
           EdgeInsets.symmetric(
@@ -366,14 +423,20 @@ class GameCard extends StatelessWidget {
         color: backgroundColor,
         borderRadius: BorderRadius.circular(borderRadius),
         border: Border.all(
-          color: borderColor ?? Colors.black.withValues(alpha: 0.08),
+          color: effectiveBorder,
           width: 2.2,
         ),
         boxShadow: [
+          // 3D Bottom Bevel Shadow
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.07),
+            color: bevelColor,
+            blurRadius: 0,
+            offset: Offset(0, elevation),
+          ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
             blurRadius: elevation * 2,
-            offset: Offset(0, elevation * 0.7),
+            offset: Offset(0, elevation),
           ),
         ],
       ),
